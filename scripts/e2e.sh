@@ -2,7 +2,7 @@
 # The Pack in Cribl Stream's own image, in a single instance and in a Leader with a Worker, side by side: its sample
 # events, live events, and the databases replaced under them without an event lost.
 #   bash scripts/e2e.sh [<cribl version>]
-# MODES=single runs that one alone, which is all a Cribl before 4.21 can, and LOGS=<folder> keeps what each Cribl logged.
+# MODES=single runs that one alone, which is all a Cribl before 4.21 can. LOGS=<folder> keeps what each Cribl logged.
 set -euo pipefail
 
 version="${1:-4.21.2}"
@@ -19,8 +19,11 @@ bash "$here/scripts/build.sh" "$work/pack.crbl"
 
 # Two worker processes each, where Cribl would start one for nearly every core. The Worker Group sets its own.
 mkdir -p "$work/seed/local/cribl" "$work/seed/state/internetdata"
-printf 'api: { host: 0.0.0.0, port: 9000, disabled: false }\nauth: { type: local }\nworkers: { count: 2, minimum: 1, memory: 1024 }\n' \
-    > "$work/seed/local/cribl/cribl.yml"
+cat > "$work/seed/local/cribl/cribl.yml" <<'YAML'
+api: { host: 0.0.0.0, port: 9000, disabled: false }
+auth: { type: local }
+workers: { count: 2, minimum: 1, memory: 1024 }
+YAML
 cp "$here/data/lookups/tor_ip_v1_example.mmdb" "$work/seed/state/internetdata/tor_ip_v1.mmdb"
 start() {
     cribls+=("$1")
@@ -43,8 +46,8 @@ done
 failed=0
 declare -A tests
 for mode in "${modes[@]}" ; do
-    docker run --rm --network "$name" --network-alias "test-$mode" -v "$here:/pack:ro" -v "$work/pack.crbl:/pack.crbl:ro" \
-        "$node" node "/pack/scripts/e2e-$mode.mjs" > "$work/$mode.log" 2>&1 &
+    docker run --rm --network "$name" --network-alias "test-$mode" -v "$here:/pack:ro" \
+        -v "$work/pack.crbl:/pack.crbl:ro" "$node" node "/pack/scripts/e2e-$mode.mjs" > "$work/$mode.log" 2>&1 &
     tests[$mode]=$!
 done
 for mode in "${modes[@]}" ; do

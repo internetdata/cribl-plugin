@@ -1,6 +1,7 @@
-// Puts the current build of each InternetData database in the Pack's GeoIP functions, through Cribl's API: it uploads the
-// new files under names of their own, waits until every Worker has them, then points the functions at them and deploys.
-// Running Workers load a file under a new name at once, where a file replaced under its old name waits for a restart.
+// Puts the current build of each InternetData database in the Pack's GeoIP functions, through Cribl's API: it uploads
+// the new files under names of their own, waits until every Worker has them, then points the functions at them and
+// deploys. Running Workers load a file under a new name at once, where one replaced under its old name waits for a
+// restart.
 //
 // It needs nothing but Node.js 20 or later, and Cribl has one of its own:
 //   cribl node update.js
@@ -40,7 +41,9 @@ async function main() {
     distributed = distMode !== 'single';
     if (distributed && !atLeast(build.VERSION, 4, 21)) {
         // Before 4.21 a lookup file reaches the Workers through the Leader's Git repository, which keeps every build.
-        throw new Error(`Cribl ${build.VERSION} can't take the databases this way: it needs 4.21 or later. See the README for earlier ones`);
+        throw new Error(
+            `Cribl ${build.VERSION} can't take databases this way, which needs 4.21 or later: the README has another`,
+        );
     }
     inPack = `${distributed ? `/m/${group}` : ''}/p/${pack}`;
     await nothingPending();
@@ -54,7 +57,12 @@ async function main() {
         }
         try {
             const { updated } = await ask(key, 'metadata', database);
-            wanted.push({ database, build: updated, from: conf.file, to: `${database}_${updated.replaceAll('-', '')}.mmdb` });
+            wanted.push({
+                database,
+                build: updated,
+                from: conf.file,
+                to: `${database}_${updated.replaceAll('-', '')}.mmdb`,
+            });
         } catch (error) {
             failed = true;
             say({ database, result: 'failed', reason: error.message });
@@ -78,14 +86,17 @@ async function main() {
             }
             ready.push(change);
         } catch (error) {
-            // A database you never had a license for stays on its example, which says nothing of real addresses. One whose
-            // license has ended goes on answering from its last build, so that is a failure to look at.
+            // A database you never had a license for stays on its example, which says nothing of real addresses. One
+            // whose license has ended goes on answering from its last build, so that is a failure to look at.
             const example = change.from.endsWith('_example.mmdb');
             failed ||= !(error.unlicensed && example);
             say({
                 database: change.database,
                 result: error.unlicensed && example ? 'not licensed' : 'failed',
-                reason: error.unlicensed && !example ? `${error.message}, and ${change.from} is still in use: turn its Function off` : error.message,
+                reason:
+                    error.unlicensed && !example
+                        ? `${error.message}, and ${change.from} is still in use: turn its Function off`
+                        : error.message,
             });
         }
     }
@@ -110,7 +121,7 @@ async function switchTo(changes) {
     let version;
     try {
         await cribl('PATCH', `${inPack}/pipelines/${pipelineId}`, pipeline);
-        version = distributed && await commit(changes.map((change) => change.to));
+        version = distributed && (await commit(changes.map((change) => change.to)));
     } catch (error) {
         // The files the Functions had are still there.
         await cribl('PATCH', `${inPack}/pipelines/${pipelineId}`, before);
@@ -129,7 +140,7 @@ async function readPipeline() {
     return (await cribl('GET', `${inPack}/pipelines/${pipelineId}`)).items[0];
 }
 
-// databaseOf reads a database's ID from a file's name: ip_asn_v1 from ip_asn_v1_example.mmdb and ip_asn_v1_20261223.mmdb.
+// databaseOf reads a database's ID from a file's name: ip_asn_v1 of ip_asn_v1_example.mmdb and ip_asn_v1_20261223.mmdb.
 function databaseOf(file) {
     return /^([a-z_]+(?:_\d+d)?_v\d+)(?:_(?:example|\d{8}))?\.mmdb$/.exec(file)?.[1];
 }
@@ -140,12 +151,18 @@ async function nothingPending() {
     if (!distributed) {
         return;
     }
-    const { items: [status] } = await cribl('GET', `/m/${group}/version/status`);
+    const {
+        items: [status],
+    } = await cribl('GET', `/m/${group}/version/status`);
     if (status.files.some(({ path }) => path.startsWith(`groups/${group}/`) && path.includes(`/${pack}/`))) {
-        throw new Error(`the Pack has changes that aren't committed: commit and deploy the Worker Group ${group} first`);
+        throw new Error(
+            `the Pack has changes that aren't committed: commit and deploy the Worker Group ${group} first`,
+        );
     }
     const version = (await cribl('GET', `/master/groups/${group}`)).items[0]?.configVersion;
-    const { items: [newest, previous] } = await cribl('GET', `/m/${group}/version?count=2`);
+    const {
+        items: [newest, previous],
+    } = await cribl('GET', `/m/${group}/version?count=2`);
     const deployed = (commit) => Boolean(version && commit?.hash.startsWith(version));
     if (deployed(newest)) {
         return;
@@ -154,7 +171,9 @@ async function nothingPending() {
         await deploy(newest.hash);
         return;
     }
-    throw new Error(`the Worker Group ${group} has commits that aren't deployed, which this would ship too: deploy it first`);
+    throw new Error(
+        `the Worker Group ${group} has commits that aren't deployed, which this would ship too: deploy it first`,
+    );
 }
 
 // Removes the builds the last update replaced, kept until now in case it had to be undone, and answers what is left. A
@@ -181,7 +200,8 @@ async function removeLeftovers(wanted) {
 async function copy(key, database, file) {
     const lookups = `${inPack}/system/lookups`;
     const download = await fetch(databaseUrl('download', database), {
-        headers: headersFor(key), signal: AbortSignal.timeout(1_800_000),
+        headers: headersFor(key),
+        signal: AbortSignal.timeout(1_800_000),
     });
     if (!download.ok) {
         throw await refusal(download);
@@ -199,7 +219,9 @@ async function copy(key, database, file) {
         throw new Error('the download does not match its checksum');
     }
     await cribl('POST', lookups, {
-        id: file, fileInfo: { filename }, ...(distributed && { deploy: { mode: 'auto', delay: 1 } }),
+        id: file,
+        fileInfo: { filename },
+        ...(distributed && { deploy: { mode: 'auto', delay: 1 } }),
     });
 }
 
@@ -208,22 +230,27 @@ async function everyWorkerHas(files) {
     for (;;) {
         const { items } = await cribl('GET', '/master/workers');
         const workers = items.filter((worker) => worker.group === group && worker.status === 'healthy');
-        const states = await Promise.all(workers.map(async (worker) => {
-            try {
-                const lookups = await cribl('GET', `/w/${worker.id}/p/${pack}/system/lookups`);
-                const names = new Set(lookups.items.map((lookup) => lookup.id));
-                return files.every((file) => names.has(file)) ? 'ready' : 'waiting';
-            } catch {
-                return Date.now() - started < unanswered ? 'waiting' : 'ready';
-            }
-        }));
+        const states = await Promise.all(
+            workers.map(async (worker) => {
+                try {
+                    const lookups = await cribl('GET', `/w/${worker.id}/p/${pack}/system/lookups`);
+                    const names = new Set(lookups.items.map((lookup) => lookup.id));
+                    return files.every((file) => names.has(file)) ? 'ready' : 'waiting';
+                } catch {
+                    return Date.now() - started < unanswered ? 'waiting' : 'ready';
+                }
+            }),
+        );
         const waiting = states.filter((state) => state === 'waiting').length;
         if (waiting === 0) {
             return;
         }
         if (Date.now() - started > patience) {
             // One that gets its files later loads them then.
-            say({ result: 'going on', reason: `${waiting} of ${workers.length} Workers have not reported the new files` });
+            say({
+                result: 'going on',
+                reason: `${waiting} of ${workers.length} Workers have not reported the new files`,
+            });
             return;
         }
         await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -231,7 +258,9 @@ async function everyWorkerHas(files) {
 }
 
 async function commit(files) {
-    const { items: [{ commit: version }] } = await cribl('POST', '/version/commit', {
+    const {
+        items: [{ commit: version }],
+    } = await cribl('POST', '/version/commit', {
         message: `${signature}${files.join(', ')}`,
         group,
         files: [`groups/${group}/local/${pack}/pipelines/${pipelineId}/conf.yml`, `groups/${group}/.gitignore`],
@@ -248,7 +277,10 @@ async function signIn() {
     const password = setting('CRIBL_PASSWORD');
     if (new URL(leader).hostname.endsWith('.cribl.cloud')) {
         const { access_token: issued } = await send('POST', 'https://login.cribl.cloud/oauth/token', {
-            grant_type: 'client_credentials', client_id: username, client_secret: password, audience: 'https://api.cribl.cloud',
+            grant_type: 'client_credentials',
+            client_id: username,
+            client_secret: password,
+            audience: 'https://api.cribl.cloud',
         });
         return issued;
     }
@@ -289,7 +321,10 @@ async function send(method, url, body, headers = {}) {
 }
 
 async function ask(key, what, database) {
-    const res = await fetch(databaseUrl(what, database), { headers: headersFor(key), signal: AbortSignal.timeout(60_000) });
+    const res = await fetch(databaseUrl(what, database), {
+        headers: headersFor(key),
+        signal: AbortSignal.timeout(60_000),
+    });
     if (!res.ok) {
         throw await refusal(res);
     }

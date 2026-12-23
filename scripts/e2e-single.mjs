@@ -6,23 +6,46 @@ const cribl = await signedIn('single');
 await install(cribl);
 
 async function preview(what) {
-    const { items } = await cribl('POST', `/p/${pack}/preview`, { mode: 'pipe', pipelineId: pipeline, level: 3, ...what });
-    return items.map((event) => Object.fromEntries(Object.entries(event).filter(([name]) => /^(src|dest)_ip_/.test(name))));
+    const { items } = await cribl('POST', `/p/${pack}/preview`, {
+        mode: 'pipe',
+        pipelineId: pipeline,
+        level: 3,
+        ...what,
+    });
+    return items.map((event) =>
+        Object.fromEntries(Object.entries(event).filter(([name]) => /^(src|dest)_ip_/.test(name))),
+    );
 }
 
 const sample = await preview({ sampleId: 'internetdata' });
 assert.equal(sample.length, 120);
 assert.deepEqual(sample[2], {
-    src_ip_country: 'DE', src_ip_region: 'Hesse', src_ip_city: 'Frankfurt am Main', src_ip_latitude: 50.11092, src_ip_longitude: 8.68213,
-    src_ip_asn: 64497, src_ip_as_name: 'Example Hosting', src_ip_as_type: 'hosting',
-    src_ip_company: 'Example Hosting', src_ip_company_domain: 'example.net', src_ip_company_type: 'hosting',
-    src_ip_vpn: true, src_ip_vpn_provider: 'example_vpn', src_ip_hosting: true, src_ip_hosting_provider: 'example_hosting',
+    src_ip_country: 'DE',
+    src_ip_region: 'Hesse',
+    src_ip_city: 'Frankfurt am Main',
+    src_ip_latitude: 50.11092,
+    src_ip_longitude: 8.68213,
+    src_ip_asn: 64497,
+    src_ip_as_name: 'Example Hosting',
+    src_ip_as_type: 'hosting',
+    src_ip_company: 'Example Hosting',
+    src_ip_company_domain: 'example.net',
+    src_ip_company_type: 'hosting',
+    src_ip_vpn: true,
+    src_ip_vpn_provider: 'example_vpn',
+    src_ip_hosting: true,
+    src_ip_hosting_provider: 'example_hosting',
 });
 // Every field the Pipeline can write shows on some sample event, whichever format named the address.
 const written = new Set(sample.flatMap((event) => Object.keys(event)));
 const { conf } = (await cribl('GET', `/p/${pack}/pipelines/${pipeline}`)).items[0];
-const fields = conf.functions.flatMap((fn) => (fn.conf.add || []).map((row) => row.name)).filter((name) => !name.startsWith('__'));
-assert.deepEqual(fields.filter((name) => name.startsWith('src_') && !written.has(name)), []);
+const fields = conf.functions
+    .flatMap((fn) => (fn.conf.add || []).map((row) => row.name))
+    .filter((name) => !name.startsWith('__'));
+assert.deepEqual(
+    fields.filter((name) => name.startsWith('src_') && !written.has(name)),
+    [],
+);
 
 const one = async (event) => (await preview({ events: [{ _raw: 'x', ...event }] }))[0];
 assert.equal((await one({ src_ip: '198.51.100.66' })).src_ip_tor, true);
@@ -32,17 +55,34 @@ assert.equal((await one({ src_ip: '203.0.113.50' })).src_ip_proxy, 'residential'
 assert.equal((await one({ src_ip: '198.51.100.81' })).src_ip_proxy, undefined);
 assert.equal((await one({ dest_ip: '198.51.100.81' })).dest_ip_proxy, 'public');
 assert.deepEqual(await one({ src_ip: '2001:db8::7' }), {
-    src_ip_country: 'SE', src_ip_asn: 64499, src_ip_as_name: 'Example Networks', src_ip_as_type: 'isp',
+    src_ip_country: 'SE',
+    src_ip_asn: 64499,
+    src_ip_as_name: 'Example Networks',
+    src_ip_as_type: 'isp',
 });
-for (const event of [{ src_ip: '10.0.0.1', dest_ip: '192.168.1.1' }, { src_ip: 'not an address' }, { src_ip: '' }, { src_ip: 'fd00::1' }, {}]) {
+for (const event of [
+    { src_ip: '10.0.0.1', dest_ip: '192.168.1.1' },
+    { src_ip: 'not an address' },
+    { src_ip: '' },
+    { src_ip: 'fd00::1' },
+    {},
+]) {
     assert.deepEqual(await one(event), {}, JSON.stringify(event));
 }
 // A field name another way of logging uses, nested or not, finds its address too.
-for (const event of [{ srcip: '198.51.100.66' }, { source: { ip: '198.51.100.66' } }, { 'id.orig_h': '198.51.100.66' }, { src: '198.51.100.66' }]) {
+for (const event of [
+    { srcip: '198.51.100.66' },
+    { source: { ip: '198.51.100.66' } },
+    { 'id.orig_h': '198.51.100.66' },
+    { src: '198.51.100.66' },
+]) {
     assert.equal((await one(event)).src_ip_tor, true, JSON.stringify(event));
 }
 // What an event already said stays where nothing was found, and gives way where something was.
-assert.deepEqual(await one({ src_ip: '10.0.0.1', src_ip_country: 'FR', src_ip_vpn: false }), { src_ip_country: 'FR', src_ip_vpn: false });
+assert.deepEqual(await one({ src_ip: '10.0.0.1', src_ip_country: 'FR', src_ip_vpn: false }), {
+    src_ip_country: 'FR',
+    src_ip_vpn: false,
+});
 assert.equal((await one({ src_ip: '198.51.100.10', src_ip_country: 'FR' })).src_ip_country, 'DE');
 
 const api = databaseApi(8080);
@@ -50,9 +90,10 @@ const env = { CRIBL_URL: 'http://single:9000', INTERNETDATA_URL: 'http://test-si
 const first = await update(env);
 assert.equal(first.code, 0, JSON.stringify(first.lines));
 assert.equal(first.lines.filter((line) => line.result === 'updated').length, 12);
-assert.deepEqual(first.lines.filter((line) => line.result !== 'updated').map((line) => [line.database, line.result]), [
-    ['resproxy_ip_1d_v1', 'not licensed'],
-]);
+assert.deepEqual(
+    first.lines.filter((line) => line.result !== 'updated').map((line) => [line.database, line.result]),
+    [['resproxy_ip_1d_v1', 'not licensed']],
+);
 assert.match([...api.agents].join(), /^internetdata-cribl\/\d+\.\d+\.\d+$/);
 assert.equal((await update(env)).lines.filter((line) => line.result === 'current').length, 12);
 assert.equal(api.downloads.length, 12);
@@ -62,10 +103,15 @@ assert.equal((await one({ src_ip: '198.51.100.66' })).src_ip_tor, true);
 Object.assign(api, { updated: '2026-12-24', swapped: true });
 await update(env);
 await sleep(1000);
-assert.deepEqual([(await one({ src_ip: '198.51.100.66' })).src_ip_tor, (await one({ src_ip: '198.51.100.10' })).src_ip_tor], [undefined, true]);
+assert.deepEqual(
+    [(await one({ src_ip: '198.51.100.66' })).src_ip_tor, (await one({ src_ip: '198.51.100.10' })).src_ip_tor],
+    [undefined, true],
+);
 Object.assign(api, { updated: '2026-12-25' });
 await update(env);
-const files = (await cribl('GET', `/p/${pack}/system/lookups`)).items.map((lookup) => lookup.id).filter((id) => id.startsWith('tor_ip'));
+const files = (await cribl('GET', `/p/${pack}/system/lookups`)).items
+    .map((lookup) => lookup.id)
+    .filter((id) => id.startsWith('tor_ip'));
 assert.deepEqual(files.sort(), ['tor_ip_v1_20261224.mmdb', 'tor_ip_v1_20261225.mmdb', 'tor_ip_v1_example.mmdb']);
 
 // An upgrade over a Pack that updates have changed puts the examples back, and one more update the databases.
@@ -75,17 +121,30 @@ assert.equal((await update(env)).lines.filter((line) => line.result === 'updated
 assert.equal((await one({ src_ip: '198.51.100.66' })).src_ip_tor, undefined);
 
 // A file kept on the Worker's own disk, by its full path, which the updater leaves alone.
-const { items: [byPath] } = await cribl('GET', `/p/${pack}/pipelines/${pipeline}`);
-byPath.conf.functions.find((fn) => /^tor_ip/.test(fn.conf.file)).conf.file = '/volume/state/internetdata/tor_ip_v1.mmdb';
+const {
+    items: [byPath],
+} = await cribl('GET', `/p/${pack}/pipelines/${pipeline}`);
+byPath.conf.functions.find((fn) => /^tor_ip/.test(fn.conf.file)).conf.file =
+    '/volume/state/internetdata/tor_ip_v1.mmdb';
 await cribl('PATCH', `/p/${pack}/pipelines/${pipeline}`, byPath);
 assert.equal((await one({ src_ip: '198.51.100.66' })).src_ip_tor, true);
-assert.equal((await update(env)).lines.some((line) => line.database === 'tor_ip_v1'), false);
+assert.equal(
+    (await update(env)).lines.some((line) => line.database === 'tor_ip_v1'),
+    false,
+);
 
 // A license that ended fails the run, since its last build goes on answering.
 Object.assign(api, { updated: '2026-12-27', expired: ['vpn_ip_v1'] });
 const ended = await update(env);
 const expired = ended.lines.find((line) => line.database === 'vpn_ip_v1');
-assert.deepEqual([ended.code, expired.result, expired.reason.includes('its license has ended, and vpn_ip_v1_20261225.mmdb is still in use')], [1, 'failed', true]);
+assert.deepEqual(
+    [
+        ended.code,
+        expired.result,
+        expired.reason.includes('its license has ended, and vpn_ip_v1_20261225.mmdb is still in use'),
+    ],
+    [1, 'failed', true],
+);
 assert.equal(ended.lines.filter((line) => line.result === 'updated').length, 10);
 
 // A wrong key changes nothing and says so.
