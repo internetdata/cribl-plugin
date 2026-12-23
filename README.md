@@ -5,7 +5,7 @@
 
 ## About This Pack
 
-Your logs hold IP addresses, and this Pack says what is behind them before the events reach your SIEM: where each source and destination address is, whose network and company it belongs to, and whether it's a VPN, a proxy, a Tor node, a privacy relay or a hosting provider.
+This Pack says what is behind the IP addresses in your events, before they reach your SIEM. For each source and destination, that is where the address is, whose network and company it belongs to, and whether it's a VPN, a proxy, a Tor node, a privacy relay or a hosting provider.
 
 It reads [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cribl-plugin)'s databases with Cribl's own GeoIP Function, on your Workers. No event waits for a request, and no address leaves your deployment.
 
