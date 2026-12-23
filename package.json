@@ -1,0 +1,14 @@
+{
+  "name": "cc-stream-internetdata-ip-enrichment",
+  "version": "1.0.0",
+  "minLogStreamVersion": "4.18.0",
+  "author": "InternetData",
+  "description": "Adds the location, network and company of source and destination IP addresses to your events, and whether each is a VPN, a proxy, a Tor node, a privacy relay or hosting, from InternetData's databases on your own Workers.",
+  "displayName": "InternetData IP Enrichment",
+  "tags": {
+    "streamtags": ["InternetData", "GeoIP"],
+    "dataType": ["logs"],
+    "useCase": ["enrichment"],
+    "technology": []
+  }
+}

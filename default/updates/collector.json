@@ -1,0 +1,33 @@
+{
+  "id": "internetdata_databases",
+  "type": "collection",
+  "ttl": "4h",
+  "schedule": {
+    "enabled": true,
+    "cronSchedule": "17 15 * * *",
+    "maxConcurrentRuns": 1,
+    "skippable": true,
+    "run": { "mode": "run", "logLevel": "info" }
+  },
+  "collector": {
+    "type": "script",
+    "conf": {
+      "shell": "/bin/bash",
+      "discoverScript": "echo databases",
+      "collectScript": "\"$(readlink /proc/$PPID/exe)\" node \"$CRIBL_HOME/default/cc-stream-internetdata-ip-enrichment/updates/update.js\"",
+      "envVars": [
+        { "name": "INTERNETDATA_API_KEY", "value": "C.Secret('internetdata_api_key', 'text').value" },
+        { "name": "CRIBL_URL", "value": "'https://cribl.example.com:9000'" },
+        { "name": "CRIBL_USERNAME", "value": "C.Secret('internetdata_updates', 'credentials').username" },
+        { "name": "CRIBL_PASSWORD", "value": "C.Secret('internetdata_updates', 'credentials').password" },
+        { "name": "CRIBL_GROUP", "value": "'default'" }
+      ]
+    }
+  },
+  "input": {
+    "type": "collection",
+    "sendToRoutes": false,
+    "pipeline": "passthru",
+    "output": "devnull"
+  }
+}

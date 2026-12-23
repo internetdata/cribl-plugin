@@ -1,0 +1,304 @@
+output: default
+streamtags:
+  - InternetData
+groups: {}
+asyncFuncTimeout: 1000
+functions:
+  - id: comment
+    filter: "true"
+    conf:
+      comment: |-
+        Adds what InternetData's databases know of an event's source and destination addresses.
+
+        1. Finds the two addresses, under the field names common log formats use, and leaves private ones alone.
+        2. Looks both up in each database, with one GeoIP function a database. Each reads one file, whose name starts with the database's ID.
+        3. Writes what was found as src_ip_* and dest_ip_* fields. A flag such as src_ip_vpn is there only when it is true, and a field only when a database has its value, so an event grows only by what was found.
+
+        The Pack ships with a small example of each database, which knows documentation addresses alone, so that its sample events show every field. Real traffic gets nothing until the real databases take their place: see Deployment in the README.
+  - id: eval
+    filter: "true"
+    disabled: false
+    description: Find the source and destination addresses, and leave out private ones. Add your own field names here.
+    conf:
+      add:
+        - disabled: false
+          name: __src
+          value: src_ip || srcip || source_ip || sourceIPAddress || SourceIp || clientip || client_ip || c_ip || remote_addr || (source && source.ip) || (src_endpoint && src_endpoint.ip) || (id && id.orig_h) || src
+        - disabled: false
+          name: __dest
+          value: dest_ip || dstip || destination_ip || DestinationIp || (destination && destination.ip) || (dst_endpoint && dst_endpoint.ip) || (id && id.resp_h) || dst || dest
+        - disabled: false
+          name: __src
+          value: "__src && !C.Net.isPrivate(__src) ? __src : undefined"
+        - disabled: false
+          name: __dest
+          value: "__dest && !C.Net.isPrivate(__dest) ? __dest : undefined"
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "IP Country: the country of each address"
+    conf:
+      inField: __src
+      outField: __src_country
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_country
+      file: ip_country_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "IP Geolocation: the region, city and coordinates of each address, and its country"
+    conf:
+      inField: __src
+      outField: __src_place
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_place
+      file: ip_geolocation_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "IP ASN: the network each address is on"
+    conf:
+      inField: __src
+      outField: __src_asn
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_asn
+      file: ip_asn_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "IP Company: the company behind each address"
+    conf:
+      inField: __src
+      outField: __src_company
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_company
+      file: ip_company_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "VPN IP: whether each address is a VPN server, and whose"
+    conf:
+      inField: __src
+      outField: __src_vpn
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_vpn
+      file: vpn_ip_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "Tor IP: whether each address is a Tor node"
+    conf:
+      inField: __src
+      outField: __src_tor
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_tor
+      file: tor_ip_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "Relay IP: whether each address is a privacy relay, such as iCloud Private Relay, and whose"
+    conf:
+      inField: __src
+      outField: __src_relay
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_relay
+      file: relay_ip_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "Hosting IP: whether each address is at a hosting or cloud provider, and which"
+    conf:
+      inField: __src
+      outField: __src_hosting
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_hosting
+      file: hosting_ip_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "Residential Proxy IP: whether each address was a residential proxy in the last day"
+    conf:
+      inField: __src
+      outField: __src_resproxy
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_resproxy
+      file: resproxy_ip_1d_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "Mobile Proxy IP: whether each address was a mobile proxy in the last 7 days"
+    conf:
+      inField: __src
+      outField: __src_mobproxy
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_mobproxy
+      file: mobproxy_ip_7d_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "Datacenter Proxy IP: whether each address was a datacenter proxy in the last 7 days"
+    conf:
+      inField: __src
+      outField: __src_dcproxy
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_dcproxy
+      file: dcproxy_ip_7d_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "ISP Proxy IP: whether each address is a datacenter proxy on an internet provider's address space"
+    conf:
+      inField: __src
+      outField: __src_ispproxy
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_ispproxy
+      file: ispproxy_ip_v1_example.mmdb
+  - id: geoip
+    filter: __src || __dest
+    disabled: false
+    description: "Public Proxy IP: whether each address was an open proxy in the last 7 days"
+    conf:
+      inField: __src
+      outField: __src_pubproxy
+      additionalFields:
+        - extraInField: __dest
+          extraOutField: __dest_pubproxy
+      file: pubproxy_ip_7d_v1_example.mmdb
+  - id: eval
+    filter: __src
+    disabled: false
+    description: Write what was found of the source address. Turn off the fields you don't want.
+    conf:
+      add:
+        - disabled: false
+          name: src_ip_country
+          value: "(__src_place || __src_country || {}).country || undefined"
+        - disabled: false
+          name: src_ip_region
+          value: "(__src_place || {}).region || undefined"
+        - disabled: false
+          name: src_ip_city
+          value: "(__src_place || {}).city || undefined"
+        - disabled: false
+          name: src_ip_latitude
+          value: "(__src_place || {}).latitude ? Number(__src_place.latitude) : undefined"
+        - disabled: false
+          name: src_ip_longitude
+          value: "(__src_place || {}).longitude ? Number(__src_place.longitude) : undefined"
+        - disabled: false
+          name: src_ip_asn
+          value: "(__src_asn || {}).asn ? Number(__src_asn.asn) : undefined"
+        - disabled: false
+          name: src_ip_as_name
+          value: "(__src_asn || {}).name || undefined"
+        - disabled: false
+          name: src_ip_as_type
+          value: "(__src_asn || {}).type || undefined"
+        - disabled: false
+          name: src_ip_company
+          value: "(__src_company || {}).name || undefined"
+        - disabled: false
+          name: src_ip_company_domain
+          value: "(__src_company || {}).domain || undefined"
+        - disabled: false
+          name: src_ip_company_type
+          value: "(__src_company || {}).type || undefined"
+        - disabled: false
+          name: src_ip_vpn
+          value: "__src_vpn ? true : undefined"
+        - disabled: false
+          name: src_ip_vpn_provider
+          value: "(__src_vpn || {}).provider || undefined"
+        - disabled: false
+          name: src_ip_tor
+          value: "__src_tor ? true : undefined"
+        - disabled: false
+          name: src_ip_relay
+          value: "__src_relay ? true : undefined"
+        - disabled: false
+          name: src_ip_relay_provider
+          value: "(__src_relay || {}).provider || undefined"
+        - disabled: false
+          name: src_ip_hosting
+          value: "__src_hosting ? true : undefined"
+        - disabled: false
+          name: src_ip_hosting_provider
+          value: "(__src_hosting || {}).provider || undefined"
+        - disabled: false
+          name: src_ip_proxy
+          value: "[__src_resproxy && 'residential', __src_mobproxy && 'mobile', __src_dcproxy && 'datacenter', __src_ispproxy && 'isp', (__src_pubproxy || {}).exit == 'true' && 'public'].filter(Boolean).join() || undefined"
+  - id: eval
+    filter: __dest
+    disabled: false
+    description: Write what was found of the destination address. Turn off the fields you don't want.
+    conf:
+      add:
+        - disabled: false
+          name: dest_ip_country
+          value: "(__dest_place || __dest_country || {}).country || undefined"
+        - disabled: false
+          name: dest_ip_region
+          value: "(__dest_place || {}).region || undefined"
+        - disabled: false
+          name: dest_ip_city
+          value: "(__dest_place || {}).city || undefined"
+        - disabled: false
+          name: dest_ip_latitude
+          value: "(__dest_place || {}).latitude ? Number(__dest_place.latitude) : undefined"
+        - disabled: false
+          name: dest_ip_longitude
+          value: "(__dest_place || {}).longitude ? Number(__dest_place.longitude) : undefined"
+        - disabled: false
+          name: dest_ip_asn
+          value: "(__dest_asn || {}).asn ? Number(__dest_asn.asn) : undefined"
+        - disabled: false
+          name: dest_ip_as_name
+          value: "(__dest_asn || {}).name || undefined"
+        - disabled: false
+          name: dest_ip_as_type
+          value: "(__dest_asn || {}).type || undefined"
+        - disabled: false
+          name: dest_ip_company
+          value: "(__dest_company || {}).name || undefined"
+        - disabled: false
+          name: dest_ip_company_domain
+          value: "(__dest_company || {}).domain || undefined"
+        - disabled: false
+          name: dest_ip_company_type
+          value: "(__dest_company || {}).type || undefined"
+        - disabled: false
+          name: dest_ip_vpn
+          value: "__dest_vpn ? true : undefined"
+        - disabled: false
+          name: dest_ip_vpn_provider
+          value: "(__dest_vpn || {}).provider || undefined"
+        - disabled: false
+          name: dest_ip_tor
+          value: "__dest_tor ? true : undefined"
+        - disabled: false
+          name: dest_ip_relay
+          value: "__dest_relay ? true : undefined"
+        - disabled: false
+          name: dest_ip_relay_provider
+          value: "(__dest_relay || {}).provider || undefined"
+        - disabled: false
+          name: dest_ip_hosting
+          value: "__dest_hosting ? true : undefined"
+        - disabled: false
+          name: dest_ip_hosting_provider
+          value: "(__dest_hosting || {}).provider || undefined"
+        - disabled: false
+          name: dest_ip_proxy
+          value: "[__dest_resproxy && 'residential', __dest_mobproxy && 'mobile', __dest_dcproxy && 'datacenter', __dest_ispproxy && 'isp', (__dest_pubproxy || {}).entry == 'true' && 'public'].filter(Boolean).join() || undefined"

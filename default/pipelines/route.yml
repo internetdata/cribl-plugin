@@ -1,0 +1,26 @@
+id: default
+groups: {}
+comments: []
+routes:
+  - id: internetdata_ip_enrichment
+    name: internetdata_ip_enrichment
+    final: true
+    disabled: false
+    pipeline: internetdata_ip_enrichment
+    description: Events that name a source or a destination address, such as firewall, proxy, DNS and web server logs
+    clones: []
+    enableOutputExpression: false
+    outputExpression: null
+    filter: src_ip || srcip || source_ip || sourceIPAddress || SourceIp || clientip || client_ip || c_ip || remote_addr || (source && source.ip) || (src_endpoint && src_endpoint.ip) || (id && id.orig_h) || src || dest_ip || dstip || destination_ip || DestinationIp || (destination && destination.ip) || (dst_endpoint && dst_endpoint.ip) || (id && id.resp_h) || dst || dest
+    output: default
+  - id: default
+    name: default
+    final: true
+    disabled: false
+    pipeline: passthru
+    description: Everything else goes on as it came
+    clones: []
+    enableOutputExpression: false
+    outputExpression: null
+    filter: "true"
+    output: default

@@ -1,0 +1,37 @@
+name: Release
+
+# A v<version> tag is the release: this puts the Pack's .crbl file on the tag's GitHub Release, with the version's
+# CHANGELOG.md section as its notes, and a re-run edits the release rather than failing on it. Cribl's Marketplace takes
+# the same file by hand.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag names package.json's version
+        run: |
+          [ "$(jq -r .version package.json)" = "${GITHUB_REF_NAME#v}" ] ||
+            { echo "${GITHUB_REF_NAME} is not package.json's version" >&2; exit 1; }
+      - name: GitHub Release from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## /{ if (found) exit; found = ($2 == v); next } found' CHANGELOG.md > notes.md
+          grep -q '^### ' notes.md || { echo "CHANGELOG.md has no section for ${v}" >&2; exit 1; }
+          pack="$(jq -r .name package.json)-${v}.crbl"
+          bash scripts/build.sh "$pack"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$pack" --clobber

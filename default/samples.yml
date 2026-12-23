@@ -1,0 +1,6 @@
+internetdata:
+  sampleName: internetdata_ip_enrichment.log
+  description: Firewall, web server, CloudTrail, ECS, Zeek and OCSF events between addresses kept for documentation
+  created: 1797984000000
+  size: 23747
+  numEvents: 120
