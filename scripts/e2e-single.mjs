@@ -38,9 +38,12 @@ for (const event of [{ src_ip: '10.0.0.1', dest_ip: '192.168.1.1' }, { src_ip: '
     assert.deepEqual(await one(event), {}, JSON.stringify(event));
 }
 // A field name another way of logging uses, nested or not, finds its address too.
-for (const event of [{ srcip: '198.51.100.66' }, { source: { ip: '198.51.100.66' } }, { id: { orig_h: '198.51.100.66' } }, { src: '198.51.100.66' }]) {
+for (const event of [{ srcip: '198.51.100.66' }, { source: { ip: '198.51.100.66' } }, { 'id.orig_h': '198.51.100.66' }, { src: '198.51.100.66' }]) {
     assert.equal((await one(event)).src_ip_tor, true, JSON.stringify(event));
 }
+// What an event already said stays where nothing was found, and gives way where something was.
+assert.deepEqual(await one({ src_ip: '10.0.0.1', src_ip_country: 'FR', src_ip_vpn: false }), { src_ip_country: 'FR', src_ip_vpn: false });
+assert.equal((await one({ src_ip: '198.51.100.10', src_ip_country: 'FR' })).src_ip_country, 'DE');
 
 const api = databaseApi(8080);
 const env = { CRIBL_URL: 'http://single:9000', INTERNETDATA_URL: 'http://test-single:8080' };
@@ -77,6 +80,13 @@ byPath.conf.functions.find((fn) => /^tor_ip/.test(fn.conf.file)).conf.file = '/v
 await cribl('PATCH', `/p/${pack}/pipelines/${pipeline}`, byPath);
 assert.equal((await one({ src_ip: '198.51.100.66' })).src_ip_tor, true);
 assert.equal((await update(env)).lines.some((line) => line.database === 'tor_ip_v1'), false);
+
+// A license that ended fails the run, since its last build goes on answering.
+Object.assign(api, { updated: '2026-12-27', expired: ['vpn_ip_v1'] });
+const ended = await update(env);
+const expired = ended.lines.find((line) => line.database === 'vpn_ip_v1');
+assert.deepEqual([ended.code, expired.result, expired.reason.includes('its license has ended, and vpn_ip_v1_20261225.mmdb is still in use')], [1, 'failed', true]);
+assert.equal(ended.lines.filter((line) => line.result === 'updated').length, 10);
 
 // A wrong key changes nothing and says so.
 Object.assign(api, { updated: '2026-12-26' });

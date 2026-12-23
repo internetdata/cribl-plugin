@@ -91,33 +91,53 @@ const { items: [status] } = await cribl('GET', `${scope}/version/status`);
 assert.deepEqual(status.files.map((file) => file.path), ['groups/default/local/cribl/pipelines/colleague/conf.yml']);
 
 // Once the colleague commits without deploying, an update would ship it, so it stops.
-await commit('a colleague\'s', ['groups/default/local/cribl/pipelines/colleague/conf.yml']);
+const theirs = ['groups/default/local/cribl/pipelines/colleague/conf.yml'];
+const undeployed = await commit("a colleague's", theirs);
 Object.assign(api, { updated: '2026-12-24', swapped: true });
 const pending = await update(env);
 assert.deepEqual([pending.code, pending.lines[0].reason.includes("commits that aren't deployed")], [1, true], JSON.stringify(pending.lines));
+await deployed(undeployed);
 
-// The collector the README gives, with its secrets, run once on the Worker.
+// The collector the README gives, with its secrets, run once on the Worker. It finds an update whose deploy failed, and
+// makes that good on the way.
 await cribl('POST', `${scope}/system/secrets`, { id: 'internetdata_api_key', secretType: 'text', value: 'test-key' });
 await cribl('POST', `${scope}/system/secrets`, { id: 'internetdata_updates', secretType: 'credentials', username: 'admin', password: 'admin' });
 const collector = JSON.parse(readFileSync('/pack/default/updates/collector.json'));
-collector.collector.conf.envVars.find((env) => env.name === 'CRIBL_URL').value = "'http://leader:9000'";
+collector.collector.conf.envVars.find((row) => row.name === 'CRIBL_URL').value = "'http://leader:9000'";
 collector.collector.conf.envVars.push({ name: 'INTERNETDATA_URL', value: "'http://test-distributed:8080'" });
 await cribl('POST', `${scope}/lib/jobs`, collector);
 await deployed(await commit('the collector'));
 // New secrets restart the Worker's processes.
 await sleep(15000);
+await cribl('PATCH', `${scope}/pipelines/colleague`, { id: 'colleague', conf: { output: 'default', description: 'one', functions: [] } });
+await commit('InternetData: an update that was never deployed', theirs);
 const { items: [job] } = await cribl('POST', `${scope}/jobs`, { id: collector.id, run: { mode: 'run', logLevel: 'info' } });
-const done = await until('the collector', 180, async () => {
+const done = await until('the collector', 240, async () => {
     const { items: [run] } = await cribl('GET', `${scope}/jobs/${job}`);
     return run.status.state === 'finished' && run.stats.tasks;
 });
 assert.deepEqual([done.failed, done.finished], [0, 2], JSON.stringify(done));
-const { conf } = (await cribl('GET', `${scope}/p/${pack}/pipelines/${pipeline}`)).items[0];
-assert.ok(conf.functions.some((fn) => fn.conf.file === 'tor_ip_v1_20261224.mmdb'));
+const files = async () => (await cribl('GET', `${scope}/p/${pack}/pipelines/${pipeline}`)).items[0].conf.functions.map((fn) => fn.conf.file);
+assert.ok((await files()).includes('tor_ip_v1_20261224.mmdb'));
 await until('the new Tor IP in the events', 60, async () => {
     await send('198.51.100.10');
     await sleep(1500);
     return received.at(-1).src_ip_tor;
 });
-console.log(`ok: in a Leader and a Worker, the databases were replaced under live events, none lost, with ${gap.toFixed(1)} s without the fields, and by the scheduled collector too`);
+
+// A colleague commits while an update copies its files: it stops before the switch, and the next one, once theirs is
+// deployed, uses the files that one brought.
+await cribl('PATCH', `${scope}/pipelines/colleague`, { id: 'colleague', conf: { output: 'default', description: 'two', functions: [] } });
+let midway;
+Object.assign(api, { updated: '2026-12-25', onDownload: async () => (midway ??= await commit("a colleague's, midway", theirs)) });
+const overtaken = await update(env);
+assert.deepEqual([overtaken.code, overtaken.lines.at(-1).reason.includes("commits that aren't deployed")], [1, true], JSON.stringify(overtaken.lines));
+assert.ok((await files()).includes('tor_ip_v1_20261224.mmdb'));
+assert.ok(!midway.startsWith((await cribl('GET', '/master/groups/default')).items[0].configVersion));
+await deployed(midway);
+const downloads = api.downloads.length;
+const last = await update(env);
+assert.deepEqual([last.code, api.downloads.length], [0, downloads], JSON.stringify(last.lines));
+assert.ok((await files()).includes('tor_ip_v1_20261225.mmdb'));
+console.log(`ok: in a Leader and a Worker, the databases were replaced under live events, none lost, with ${gap.toFixed(1)} s without the fields, by the scheduled collector too, and never with a colleague's work`);
 process.exit(0);

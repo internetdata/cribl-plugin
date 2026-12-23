@@ -104,7 +104,7 @@ export CRIBL_URL=https://main-example.cribl.cloud CRIBL_GROUP=default
 node update.js
 ```
 
-The script never ships a colleague's work. It stops, and says why, while the Worker Group has commits that aren't deployed, or the Pack has changes that aren't committed.
+The script never ships a colleague's work. It stops, and says why, while the Worker Group has commits that aren't deployed, or the Pack has changes that aren't committed. It also fails, so that the job shows it, when a license ends for a database you still use.
 
 ### What it takes
 
@@ -120,7 +120,7 @@ A single instance has no Workers to send files to, so there the script works on 
 
 ## Fields
 
-Each field is there only when a database has its value, and a flag only when it's true. `src_ip_*` describes the source address and `dest_ip_*` the destination. The last two Eval Functions write them, one row a field, so you can rename or turn off any of them there.
+Each field is there only when a database has its value, and a flag only when it's true. Where a database has nothing, a field your event already had under that name stays as it was. `src_ip_*` describes the source address and `dest_ip_*` the destination. The last two Eval Functions write them, one row a field, so you can rename or turn off any of them there.
 
 | Field | Holds | Database |
 | --- | --- | --- |

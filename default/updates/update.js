@@ -26,76 +26,107 @@ const pipelineId = 'internetdata_ip_enrichment';
 const patience = Number(process.env.CRIBL_WAIT_SECONDS || 600) * 1000;
 const unanswered = Math.min(patience, 180_000);
 
+// What a commit of this script's begins with, which tells one apart from a colleague's.
+const signature = 'InternetData: ';
+
+let distributed;
+let inPack;
 let token;
+let signedIn = 0;
 
 async function main() {
     const key = setting('INTERNETDATA_API_KEY');
-    token = await signIn();
     const { BUILD: build, distMode } = (await cribl('GET', '/system/info')).items[0];
-    const distributed = distMode !== 'single';
+    distributed = distMode !== 'single';
     if (distributed && !atLeast(build.VERSION, 4, 21)) {
         // Before 4.21 a lookup file reaches the Workers through the Leader's Git repository, which keeps every build.
         throw new Error(`Cribl ${build.VERSION} can't take the databases this way: it needs 4.21 or later. See the README for earlier ones`);
     }
-    const scope = distributed ? `/m/${group}` : '';
-    const inPack = `${scope}/p/${pack}`;
-    const pipelinePath = `${inPack}/pipelines/${pipelineId}`;
-    const confPath = `groups/${group}/local/${pack}/pipelines/${pipelineId}/conf.yml`;
-    if (distributed) {
-        await nothingPending();
-    }
+    inPack = `${distributed ? `/m/${group}` : ''}/p/${pack}`;
+    await nothingPending();
 
-    const pipeline = (await cribl('GET', pipelinePath)).items[0];
-    const before = structuredClone(pipeline);
-    const functions = pipeline.conf.functions.filter((fn) => fn.id === 'geoip' && !fn.disabled && databaseOf(fn.conf.file));
-    const kept = new Set((await cribl('GET', `${inPack}/system/lookups`)).items.map((lookup) => lookup.id));
-    const changes = [];
+    const wanted = [];
     let failed = false;
-    for (const fn of functions) {
-        const database = databaseOf(fn.conf.file);
+    for (const { id, disabled, conf } of (await readPipeline()).conf.functions) {
+        const database = id === 'geoip' && !disabled && databaseOf(conf.file);
+        if (!database || wanted.some((change) => change.from === conf.file)) {
+            continue;
+        }
         try {
             const { updated } = await ask(key, 'metadata', database);
-            const file = `${database}_${updated.replaceAll('-', '')}.mmdb`;
-            if (fn.conf.file === file) {
-                say({ database, build: updated, result: 'current' });
-                continue;
-            }
-            if (changes.length === 0) {
-                await removeLeftovers(inPack, kept, pipeline);
-            }
-            if (!kept.has(file)) {
-                await copy(key, database, `${inPack}/system/lookups`, file, distributed);
-            }
-            changes.push({ fn, file, database, updated });
+            wanted.push({ database, build: updated, from: conf.file, to: `${database}_${updated.replaceAll('-', '')}.mmdb` });
         } catch (error) {
-            failed ||= !error.unlicensed;
-            say({ database, result: error.unlicensed ? 'not licensed' : 'failed', reason: error.message });
+            failed = true;
+            say({ database, result: 'failed', reason: error.message });
         }
     }
+    for (const { database, build: current } of wanted.filter((change) => change.from === change.to)) {
+        say({ database, build: current, result: 'current' });
+    }
+    const changes = wanted.filter((change) => change.from !== change.to);
     if (changes.length === 0) {
         return failed;
     }
 
-    if (distributed) {
-        await everyWorkerHas(changes.map((change) => change.file));
-    }
-    for (const { fn, file } of changes) {
-        fn.conf.file = file;
-    }
-    try {
-        await cribl('PATCH', pipelinePath, pipeline);
-        if (distributed) {
-            await commitAndDeploy(confPath, changes.map((change) => change.file));
+    const held = await removeLeftovers(changes.map((change) => change.to));
+    const ready = [];
+    for (const change of changes) {
+        try {
+            if (!held.has(change.to)) {
+                await copy(key, change.database, change.to);
+                held.add(change.to);
+            }
+            ready.push(change);
+        } catch (error) {
+            // A database you never had a license for stays on its example, which says nothing of real addresses. One whose
+            // license has ended goes on answering from its last build, so that is a failure to look at.
+            const example = change.from.endsWith('_example.mmdb');
+            failed ||= !(error.unlicensed && example);
+            say({
+                database: change.database,
+                result: error.unlicensed && example ? 'not licensed' : 'failed',
+                reason: error.unlicensed && !example ? `${error.message}, and ${change.from} is still in use: turn its Function off` : error.message,
+            });
         }
-    } catch (error) {
-        // The files the functions had are still there.
-        await cribl('PATCH', pipelinePath, before);
-        throw error;
     }
-    for (const { database, updated } of changes) {
-        say({ database, build: updated, result: 'updated' });
+    if (ready.length > 0) {
+        await switchTo(ready);
     }
     return failed;
+}
+
+// Points the Functions at their new files, once the Workers have those.
+async function switchTo(changes) {
+    if (distributed) {
+        await everyWorkerHas(changes.map((change) => change.to));
+        // Copying and waiting can take long enough for a colleague to have changed something.
+        await nothingPending();
+    }
+    const before = await readPipeline();
+    const pipeline = structuredClone(before);
+    for (const fn of pipeline.conf.functions.filter(({ id }) => id === 'geoip')) {
+        fn.conf.file = changes.find((change) => change.from === fn.conf.file)?.to ?? fn.conf.file;
+    }
+    let version;
+    try {
+        await cribl('PATCH', `${inPack}/pipelines/${pipelineId}`, pipeline);
+        version = distributed && await commit(changes.map((change) => change.to));
+    } catch (error) {
+        // The files the Functions had are still there.
+        await cribl('PATCH', `${inPack}/pipelines/${pipelineId}`, before);
+        throw error;
+    }
+    if (version) {
+        // Should this fail, the next run deploys it.
+        await deploy(version);
+    }
+    for (const { database, build } of changes) {
+        say({ database, build, result: 'updated' });
+    }
+}
+
+async function readPipeline() {
+    return (await cribl('GET', `${inPack}/pipelines/${pipelineId}`)).items[0];
 }
 
 // databaseOf reads a database's ID from a file's name: ip_asn_v1 from ip_asn_v1_example.mmdb and ip_asn_v1_20261223.mmdb.
@@ -106,30 +137,49 @@ function databaseOf(file) {
 // A deploy ships every committed change of the Worker Group, so it waits for a colleague's to be deployed first, and a
 // change to the Pack that no one has committed isn't this script's to commit.
 async function nothingPending() {
+    if (!distributed) {
+        return;
+    }
     const { items: [status] } = await cribl('GET', `/m/${group}/version/status`);
     if (status.files.some(({ path }) => path.startsWith(`groups/${group}/`) && path.includes(`/${pack}/`))) {
         throw new Error(`the Pack has changes that aren't committed: commit and deploy the Worker Group ${group} first`);
     }
-    const { items: [newest] } = await cribl('GET', `/m/${group}/version?count=1`);
-    const deployed = (await cribl('GET', `/master/groups/${group}`)).items[0]?.configVersion;
-    if (!newest || !deployed || !newest.hash.startsWith(deployed)) {
-        throw new Error(`the Worker Group ${group} has commits that aren't deployed, which this would ship too: deploy it first`);
+    const version = (await cribl('GET', `/master/groups/${group}`)).items[0]?.configVersion;
+    const { items: [newest, previous] } = await cribl('GET', `/m/${group}/version?count=2`);
+    const deployed = (commit) => Boolean(version && commit?.hash.startsWith(version));
+    if (deployed(newest)) {
+        return;
     }
+    if (newest?.message.startsWith(signature) && deployed(previous)) {
+        await deploy(newest.hash);
+        return;
+    }
+    throw new Error(`the Worker Group ${group} has commits that aren't deployed, which this would ship too: deploy it first`);
 }
 
-// The builds the last run replaced, kept until now in case it had to be undone.
-async function removeLeftovers(inPack, kept, pipeline) {
-    const inUse = new Set(pipeline.conf.functions.map((fn) => fn.conf?.file));
-    for (const file of kept) {
-        if (/_\d{8}\.mmdb$/.test(file) && databaseOf(file) && !inUse.has(file)) {
+// Removes the builds the last update replaced, kept until now in case it had to be undone, and answers what is left. A
+// file that any Pipeline of the Pack reads stays, as does one that an update that broke off has brought already.
+async function removeLeftovers(wanted) {
+    const { items: pipelines } = await cribl('GET', `${inPack}/pipelines`);
+    const inUse = new Set(pipelines.flatMap(({ conf }) => (conf.functions ?? []).map((fn) => fn.conf?.file)));
+    const held = new Set((await cribl('GET', `${inPack}/system/lookups`)).items.map((lookup) => lookup.id));
+    for (const file of held) {
+        if (!/_\d{8}\.mmdb$/.test(file) || !databaseOf(file) || inUse.has(file) || wanted.includes(file)) {
+            continue;
+        }
+        try {
             await cribl('DELETE', `${inPack}/system/lookups/${file}`);
-            kept.delete(file);
+            held.delete(file);
+        } catch (error) {
+            say({ result: 'not removed', file, reason: error.message });
         }
     }
+    return held;
 }
 
 // Streams a database from InternetData to the Leader, and keeps it only once its checksum matches.
-async function copy(key, database, lookups, file, distributed) {
+async function copy(key, database, file) {
+    const lookups = `${inPack}/system/lookups`;
     const download = await fetch(databaseUrl('download', database), {
         headers: headersFor(key), signal: AbortSignal.timeout(1_800_000),
     });
@@ -180,11 +230,17 @@ async function everyWorkerHas(files) {
     }
 }
 
-async function commitAndDeploy(confPath, files) {
-    const { items: [commit] } = await cribl('POST', '/version/commit', {
-        message: `InternetData: ${files.join(', ')}`, group, files: [confPath, `groups/${group}/.gitignore`],
+async function commit(files) {
+    const { items: [{ commit: version }] } = await cribl('POST', '/version/commit', {
+        message: `${signature}${files.join(', ')}`,
+        group,
+        files: [`groups/${group}/local/${pack}/pipelines/${pipelineId}/conf.yml`, `groups/${group}/.gitignore`],
     });
-    await cribl('PATCH', `/products/stream/groups/${group}/deploy`, { version: commit.commit });
+    return version;
+}
+
+function deploy(version) {
+    return cribl('PATCH', `/products/stream/groups/${group}/deploy`, { version });
 }
 
 async function signIn() {
@@ -199,7 +255,12 @@ async function signIn() {
     return (await send('POST', `${leader}/api/v1/auth/login`, { username, password })).token;
 }
 
-function cribl(method, path, body) {
+async function cribl(method, path, body) {
+    // A Leader of your own signs one out after an hour, and copying the largest databases can take longer.
+    if (Date.now() - signedIn > 1_200_000) {
+        token = await signIn();
+        signedIn = Date.now();
+    }
     return send(method, `${leader}/api/v1${path}`, body, { authorization: `Bearer ${token}` });
 }
 

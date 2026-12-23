@@ -16,7 +16,7 @@ const formats = [
     (c, s, t) => ({ _raw: `${c} - - [${t}] "GET /login HTTP/1.1" 200 5316`, clientip: c }),
     (c, s, t) => ({ _raw: `{"eventTime":"${t}","eventName":"ConsoleLogin","sourceIPAddress":"${c}"}`, eventName: 'ConsoleLogin', sourceIPAddress: c }),
     (c, s, t) => ({ _raw: `{"@timestamp":"${t}","event":{"category":"network"},"source":{"ip":"${c}"},"destination":{"ip":"${s}"}}`, source: { ip: c }, destination: { ip: s } }),
-    (c, s, t) => ({ _raw: `{"ts":"${t}","uid":"C1a2b3","id.orig_h":"${c}","id.resp_h":"${s}","service":"dns"}`, id: { orig_h: c, resp_h: s }, service: 'dns' }),
+    (c, s, t) => ({ _raw: `{"ts":"${t}","uid":"C1a2b3","id.orig_h":"${c}","id.resp_h":"${s}","service":"dns"}`, 'id.orig_h': c, 'id.resp_h': s, service: 'dns' }),
     (c, s, t) => ({ _raw: `{"class_uid":4001,"time":"${t}","src_endpoint":{"ip":"${c}"},"dst_endpoint":{"ip":"${s}"}}`, src_endpoint: { ip: c }, dst_endpoint: { ip: s } }),
     (c, s, t) => ({ _raw: `${t} app[312]: worker started`, host: 'app01' }),
 ];

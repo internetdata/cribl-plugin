@@ -57,8 +57,10 @@ export async function install(cribl, scope = '') {
 // The database API, every database's newest build dated `updated`. Its files are the Pack's examples, but Tor IP's, which
 // the second build gives the place of VPN IP's.
 export function databaseApi(port) {
-    const api = { updated: '2026-12-23', unlicensed: ['resproxy_ip_1d_v1'], downloads: [], agents: new Set(), swapped: false };
-    createServer((req, res) => {
+    const api = {
+        updated: '2026-12-23', unlicensed: ['resproxy_ip_1d_v1'], expired: [], downloads: [], agents: new Set(), swapped: false, onDownload: undefined,
+    };
+    createServer(async (req, res) => {
         const url = new URL(req.url, 'http://api');
         const id = url.searchParams.get('id');
         const answer = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
@@ -74,10 +76,11 @@ export function databaseApi(port) {
             case '/api/v2/database/metadata':
                 return answer(200, { id, updated: api.updated });
             case '/api/v2/database/download':
-                if (api.unlicensed.includes(id)) {
-                    return answer(403, { rc: 'NOT_LICENSED' });
+                if (api.unlicensed.includes(id) || api.expired.includes(id)) {
+                    return answer(403, { rc: api.expired.includes(id) ? 'LICENSE_EXPIRED' : 'NOT_LICENSED' });
                 }
                 api.downloads.push(id);
+                await api.onDownload?.();
                 return res.writeHead(200).end(file());
             case '/api/v2/database/checksum':
                 return answer(200, { id, checksums: { sha256: createHash('sha256').update(file()).digest('hex') } });
