@@ -1,5 +1,6 @@
 // The Pack in a single instance: its sample events field by field, then its databases updated. scripts/e2e.sh runs it.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { databaseApi, install, pack, pipeline, signedIn, sleep, update } from './stand-in.mjs';
 
 const cribl = await signedIn('single');
@@ -54,6 +55,9 @@ assert.equal((await one({ src_ip: '203.0.113.50' })).src_ip_proxy, 'residential'
 // A proxy that only takes connections in is one where events go, and not one they come from.
 assert.equal((await one({ src_ip: '198.51.100.81' })).src_ip_proxy, undefined);
 assert.equal((await one({ dest_ip: '198.51.100.81' })).dest_ip_proxy, 'public');
+for (const src_ip of ['[2001:db8::7]:443', '2001:db8::7/128']) {
+    assert.equal((await one({ src_ip })).src_ip_asn, 64499, src_ip);
+}
 assert.deepEqual(await one({ src_ip: '2001:db8::7' }), {
     src_ip_country: 'SE',
     src_ip_asn: 64499,
@@ -65,6 +69,15 @@ for (const event of [
     { src_ip: 'not an address' },
     { src_ip: '' },
     { src_ip: 'fd00::1' },
+    { src_ip: '::ffff:10.0.0.1' },
+    // A GeoIP function drops an event whose address isn't text, so none may reach one.
+    { src_ip: 12 },
+    { src_ip: `${':'.repeat(30_000)}x` },
+    { src_ip: { v4: '198.51.100.66' } },
+    { src_ip: 'aa:bb:cc:dd:ee:ff' },
+    // Nor is one cut down to another address, which would get that one's answer.
+    { src_ip: '2001:db8::7;x' },
+    { src_ip: '198.51.100.0/24' },
     {},
 ]) {
     assert.deepEqual(await one(event), {}, JSON.stringify(event));
@@ -75,6 +88,12 @@ for (const event of [
     { source: { ip: '198.51.100.66' } },
     { 'id.orig_h': '198.51.100.66' },
     { src: '198.51.100.66' },
+    // As a server that listens on IPv6 writes an IPv4 visitor.
+    { src_ip: '::ffff:198.51.100.66' },
+    { src_ip: ['198.51.100.66', '10.0.0.1'] },
+    { src_ip: '198.51.100.66, 10.0.0.1' },
+    { src_ip: '198.51.100.66:51514' },
+    { src_ip: '198.51.100.66/32' },
 ]) {
     assert.equal((await one(event)).src_ip_tor, true, JSON.stringify(event));
 }
@@ -87,6 +106,14 @@ assert.equal((await one({ src_ip: '198.51.100.10', src_ip_country: 'FR' })).src_
 
 const api = databaseApi(8080);
 const env = { CRIBL_URL: 'http://single:9000', INTERNETDATA_URL: 'http://test-single:8080' };
+// A lookup of the Pack's owner, whose name is shaped like one of ours, and which no update may touch.
+const theirs = 'asn_v1_20260101.mmdb';
+const { filename } = await cribl(
+    'PUT',
+    `/p/${pack}/system/lookups?filename=${theirs}`,
+    readFileSync('/pack/data/lookups/tor_ip_v1_example.mmdb'),
+);
+await cribl('POST', `/p/${pack}/system/lookups`, { id: theirs, fileInfo: { filename } });
 const first = await update(env);
 assert.equal(first.code, 0, JSON.stringify(first.lines));
 assert.equal(first.lines.filter((line) => line.result === 'updated').length, 12);
@@ -111,8 +138,8 @@ Object.assign(api, { updated: '2026-12-25' });
 await update(env);
 const files = (await cribl('GET', `/p/${pack}/system/lookups`)).items
     .map((lookup) => lookup.id)
-    .filter((id) => id.startsWith('tor_ip'));
-assert.deepEqual(files.sort(), ['tor_ip_v1_20261224.mmdb', 'tor_ip_v1_20261225.mmdb', 'tor_ip_v1_example.mmdb']);
+    .filter((id) => id.startsWith('tor_ip') || id === theirs);
+assert.deepEqual(files.sort(), [theirs, 'tor_ip_v1_20261224.mmdb', 'tor_ip_v1_20261225.mmdb', 'tor_ip_v1_example.mmdb']);
 
 // An upgrade over a Pack that updates have changed puts the examples back, and one more update the databases.
 await install(cribl);

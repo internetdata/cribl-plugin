@@ -18,7 +18,7 @@ functions:
   - id: eval
     filter: "true"
     disabled: false
-    description: Find the source and destination addresses, and leave out private ones. Add your own field names here.
+    description: Find the source and destination addresses, the first one where a field holds several. Private ones are left out. Add your own field names here.
     conf:
       add:
         - disabled: false
@@ -29,7 +29,15 @@ functions:
           value: dest_ip || dstip || destination_ip || DestinationIp || (destination && destination.ip) || (dst_endpoint && dst_endpoint.ip) || (id && id.resp_h) || __e['id.resp_h'] || dst || dest
         - disabled: false
           name: __src
+          value: |-
+            (/^\[?(?:::ffff:(?=\d+\.))?((?:\d+\.){3}\d+(?=$|[\],:\s]|\/32\b)|(?=[\da-f]*:)[\da-f:.]{2,45}(?=$|[\],\s%]|\/128\b))/i.exec([].concat(__src || []).join().trim()) || [])[1]
+        - disabled: false
+          name: __src
           value: "__src && !C.Net.isPrivate(__src) ? __src : undefined"
+        - disabled: false
+          name: __dest
+          value: |-
+            (/^\[?(?:::ffff:(?=\d+\.))?((?:\d+\.){3}\d+(?=$|[\],:\s]|\/32\b)|(?=[\da-f]*:)[\da-f:.]{2,45}(?=$|[\],\s%]|\/128\b))/i.exec([].concat(__dest || []).join().trim()) || [])[1]
         - disabled: false
           name: __dest
           value: "__dest && !C.Net.isPrivate(__dest) ? __dest : undefined"

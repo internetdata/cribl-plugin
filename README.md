@@ -144,6 +144,12 @@ An update changes the Pack's Pipeline, so Cribl sees the Pack as modified and as
 
 ## Release Notes
 
+### Version 1.0.1 - 2026-12-31
+
+- An event whose address field holds a list, a number or an object is no longer lost: the first address in it is looked up
+- Addresses written with a port, in brackets, or as `::ffff:198.51.100.66` are found
+- An update never removes a lookup file of your own, and goes on after a commit whose answer got lost
+
 ### Version 1.0.0 - 2026-12-23
 
 - Initial release

@@ -114,7 +114,8 @@ await cribl('POST', `${scope}/pipelines`, { id: 'colleague', conf: { output: 'de
 let sending = true;
 const stream = (async () => {
     while (sending) {
-        await Promise.all([send('198.51.100.66'), send('198.51.100.10')]);
+        // The third isn't text, which a GeoIP function would lose the event over.
+        await Promise.all([send('198.51.100.66'), send('198.51.100.10'), send(['198.51.100.66'])]);
         await sleep(100);
     }
 })();
@@ -129,7 +130,7 @@ await stream;
 await sleep(3000);
 // Cribl reloads a changed Pipeline a few seconds before it has the files back that the deploy cleared away.
 const bare = received
-    .filter((event) => !event.src_ip_country || (event.src_ip === '198.51.100.66' && !event.src_ip_tor))
+    .filter((event) => !event.src_ip_country || (String(event.src_ip) === '198.51.100.66' && !event.src_ip_tor))
     .map((event) => event._time);
 const gap = bare.length > 0 ? Math.max(...bare) - Math.min(...bare) : 0;
 assert.equal(received.length, sent, 'events lost during the update');
@@ -175,7 +176,7 @@ await cribl('PATCH', `${scope}/pipelines/colleague`, {
     id: 'colleague',
     conf: { output: 'default', description: 'one', functions: [] },
 });
-await commit('InternetData: an update that was never deployed', theirs);
+await commit('InternetData: tor_ip_v1_20261224.mmdb', theirs);
 const {
     items: [job],
 } = await cribl('POST', `${scope}/jobs`, { id: collector.id, run: { mode: 'run', logLevel: 'info' } });
@@ -204,7 +205,7 @@ await cribl('PATCH', `${scope}/pipelines/colleague`, {
 let midway;
 Object.assign(api, {
     updated: '2026-12-25',
-    onDownload: async () => (midway ??= await commit("a colleague's, midway", theirs)),
+    onDownload: async () => (midway ??= await commit("InternetData: a colleague's, midway", theirs)),
 });
 const overtaken = await update(env);
 assert.deepEqual(
@@ -216,7 +217,27 @@ assert.ok((await files()).includes('tor_ip_v1_20261224.mmdb'));
 assert.ok(!midway.startsWith((await cribl('GET', '/master/groups/default')).items[0].configVersion));
 await deployed(midway);
 const downloads = api.downloads.length;
-const last = await update(env);
+// The Leader makes this one's commit, and its answer never arrives.
+let dropped = 0;
+createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk)).on('end', async () => {
+        const { authorization = '', 'content-type': type } = req.headers;
+        const answer = await fetch(`http://leader:9000${req.url}`, {
+            method: req.method,
+            headers: { authorization, 'content-type': type },
+            body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
+        });
+        const body = Buffer.from(await answer.arrayBuffer());
+        if (req.url.endsWith('/version/commit')) {
+            dropped++;
+            return res.destroy();
+        }
+        res.writeHead(answer.status, { 'content-type': 'application/json' }).end(body);
+    });
+}).listen(9100);
+const last = await update({ ...env, CRIBL_URL: 'http://test-distributed:9100' });
+assert.equal(dropped, 1);
 assert.deepEqual([last.code, api.downloads.length], [0, downloads], JSON.stringify(last.lines));
 assert.ok((await files()).includes('tor_ip_v1_20261225.mmdb'));
 console.log(

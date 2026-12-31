@@ -17,7 +17,7 @@
 
 const { createHash } = require('node:crypto');
 
-const userAgent = 'internetdata-cribl/1.0.0';
+const userAgent = 'internetdata-cribl/1.0.1';
 const internetdata = process.env.INTERNETDATA_URL || 'https://internetdata.io';
 const leader = (process.env.CRIBL_URL || 'http://127.0.0.1:9000').replace(/\/+$/, '');
 const group = process.env.CRIBL_GROUP || 'default';
@@ -118,14 +118,21 @@ async function switchTo(changes) {
     for (const fn of pipeline.conf.functions.filter(({ id }) => id === 'geoip')) {
         fn.conf.file = changes.find((change) => change.from === fn.conf.file)?.to ?? fn.conf.file;
     }
+    const files = changes.map((change) => change.to);
     let version;
     try {
         await cribl('PATCH', `${inPack}/pipelines/${pipelineId}`, pipeline);
-        version = distributed && (await commit(changes.map((change) => change.to)));
+        version = distributed && (await commit(files));
     } catch (error) {
-        // The files the Functions had are still there.
-        await cribl('PATCH', `${inPack}/pipelines/${pipelineId}`, before);
-        throw error;
+        // The answer can get lost where the commit didn't, and then the old Pipeline would be a change on top of it.
+        version = distributed && (await landed(files));
+        if (!version) {
+            // The files the Functions had are still there.
+            await cribl('PATCH', `${inPack}/pipelines/${pipelineId}`, before).catch((undo) =>
+                say({ result: 'not undone', reason: undo.message }),
+            );
+            throw error;
+        }
     }
     if (version) {
         // Should this fail, the next run deploys it.
@@ -141,8 +148,12 @@ async function readPipeline() {
 }
 
 // databaseOf reads a database's ID from a file's name: ip_asn_v1 of ip_asn_v1_example.mmdb and ip_asn_v1_20261223.mmdb.
+// A file of any other name is somebody else's, to be neither asked about nor removed.
 function databaseOf(file) {
-    return /^([a-z_]+(?:_\d+d)?_v\d+)(?:_(?:example|\d{8}))?\.mmdb$/.exec(file)?.[1];
+    const ours =
+        'ip_(?:country|geolocation|asn|company)(?:_extended)?|(?:relay|tor|vpn|ispproxy|hosting)_ip|' +
+        'vpn_ip_extended|(?:mob|res|pub|dc)proxy_ip_\\d+d';
+    return new RegExp(`^((?:${ours})_v\\d+)(?:_(?:example|\\d{8}))?\\.mmdb$`).exec(file)?.[1];
 }
 
 // A deploy ships every committed change of the Worker Group, so it waits for a colleague's to be deployed first, and a
@@ -167,7 +178,7 @@ async function nothingPending() {
     if (deployed(newest)) {
         return;
     }
-    if (newest?.message.startsWith(signature) && deployed(previous)) {
+    if (isOurs(newest?.message) && deployed(previous)) {
         await deploy(newest.hash);
         return;
     }
@@ -261,11 +272,36 @@ async function commit(files) {
     const {
         items: [{ commit: version }],
     } = await cribl('POST', '/version/commit', {
-        message: `${signature}${files.join(', ')}`,
+        message: messageOf(files),
         group,
         files: [`groups/${group}/local/${pack}/pipelines/${pipelineId}/conf.yml`, `groups/${group}/.gitignore`],
     });
     return version;
+}
+
+function messageOf(files) {
+    return `${signature}${files.join(', ')}`;
+}
+
+// isOurs tells an update's commit from a colleague's whose message begins like one.
+function isOurs(message = '') {
+    return message.startsWith(signature) && message.slice(signature.length).trim().split(', ').every(databaseOf);
+}
+
+// landed is the commit of these files, where it is the newest. Without an answer it throws, since an undo on top of a
+// commit that did land would stop every later update.
+async function landed(files) {
+    for (let tries = 1; ; tries++) {
+        try {
+            const { items } = await cribl('GET', `/m/${group}/version?count=1`);
+            return items[0]?.message.trim() === messageOf(files) ? items[0].hash : undefined;
+        } catch (error) {
+            if (tries === 6) {
+                throw error;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+        }
+    }
 }
 
 function deploy(version) {
@@ -303,7 +339,8 @@ async function send(method, url, body, headers = {}) {
         method,
         headers: { ...headers, 'content-type': stream ? 'application/octet-stream' : 'application/json' },
         body: stream || body === undefined ? body : JSON.stringify(body),
-        signal: AbortSignal.timeout(stream ? 1_800_000 : 60_000),
+        // A commit takes a Leader with a large Git repository more than a minute.
+        signal: AbortSignal.timeout(stream ? 1_800_000 : url.endsWith('/version/commit') ? 600_000 : 60_000),
         ...(stream && { duplex: 'half' }),
     });
     const text = await res.text();
