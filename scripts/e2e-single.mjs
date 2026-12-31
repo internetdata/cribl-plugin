@@ -97,11 +97,14 @@ for (const event of [
 ]) {
     assert.equal((await one(event)).src_ip_tor, true, JSON.stringify(event));
 }
-// What an event already said stays where nothing was found, and gives way where something was.
-assert.deepEqual(await one({ src_ip: '10.0.0.1', src_ip_country: 'FR', src_ip_vpn: false }), {
-    src_ip_country: 'FR',
-    src_ip_vpn: false,
-});
+// An incoming flag must never stand in for a database answer, even when the lookup is skipped.
+const notes = { src_ip_note: 'source', dest_ip_note: 'destination' };
+const incoming = Object.fromEntries(fields.map((name) => [name, 'old']));
+const addresses = { src_ip: '198.51.100.10', dest_ip: '2001:db8::7' };
+assert.deepEqual(await one({ ...addresses, ...notes, ...incoming }), { ...await one(addresses), ...notes });
+assert.deepEqual(await one({ ...notes, ...incoming, src_ip: '10.0.0.1', dest_ip: 'invalid' }), notes);
+assert.deepEqual(await one({ ...notes, ...incoming, src_ip: '8.8.8.8', dest_ip: '1.1.1.1' }), notes);
+assert.deepEqual(await preview({ pipelineId: 'passthru', events: [{ _raw: 'x', ...notes, ...incoming }] }), [notes]);
 assert.equal((await one({ src_ip: '198.51.100.10', src_ip_country: 'FR' })).src_ip_country, 'DE');
 
 const api = databaseApi(8080);

@@ -18,7 +18,7 @@ routes:
     final: true
     disabled: false
     pipeline: passthru
-    description: Everything else goes on as it came
+    description: Events without an address have no lookup results
     clones: []
     enableOutputExpression: false
     outputExpression: null

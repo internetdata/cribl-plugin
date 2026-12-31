@@ -39,7 +39,7 @@ The Pack looks for the two addresses under the names common log formats use:
 | Source | `src_ip`, `srcip`, `source_ip`, `sourceIPAddress`, `SourceIp`, `clientip`, `client_ip`, `c_ip`, `remote_addr`, `source.ip`, `src_endpoint.ip`, `id.orig_h`, `src` |
 | Destination | `dest_ip`, `dstip`, `destination_ip`, `DestinationIp`, `destination.ip`, `dst_endpoint.ip`, `id.resp_h`, `dst`, `dest` |
 
-Where yours has another name, add it to the Pipeline's first Eval Function. An event still held in `_raw` needs a Parser before the Pack.
+If you use another name, add it to the Pack's first Route filter and the Pipeline's first Eval Function. An event still held in `_raw` needs a Parser before the Pack.
 
 Out of the box, the Pack reads a small example of each database, which knows documentation addresses alone. Its sample file shows every field in the preview, and real traffic gets nothing until you do the next step.
 
@@ -120,7 +120,9 @@ A single instance has no Workers to send files to, so there the script works on 
 
 ## Fields
 
-Each field is there only when a database has its value, and a flag only when it's true. Where a database has nothing, a field your event already had under that name stays as it was. `src_ip_*` describes the source address and `dest_ip_*` the destination. The last two Eval Functions write them, one row a field, so you can rename or turn off any of them there.
+The table shows the fields for the source address. The destination has the same fields with `dest_ip_` in place of `src_ip_`. The Pack clears these fields on every event, even one without an address. It sets a field only when a database has a value for it, and a flag only when it's true.
+
+To rename a field, change its name in the last two Eval Functions and in **Remove fields** in both the first Eval and the `passthru` Pipeline.
 
 | Field | Holds | Database |
 | --- | --- | --- |
@@ -139,6 +141,8 @@ Each field is there only when a database has its value, and a flag only when it'
 A public proxy counts for a source address where the proxy's own requests come out of it, and for a destination address where it takes connections.
 
 ## Upgrades
+
+Starting with 1.0.2, if your logs already have a field such as `src_ip_relay`, rename it before the event reaches the Pack to keep the original value. Other fields, such as `src_ip_note`, stay as they are.
 
 An update changes the Pack's Pipeline, so Cribl sees the Pack as modified and asks before it overwrites it. Overwrite it, make your own changes to the Pipeline again, then commit, deploy and run the update once: until it has run, the Functions read the example files again.
 

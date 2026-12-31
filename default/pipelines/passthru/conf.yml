@@ -4,5 +4,45 @@ asyncFuncTimeout: 1000
 functions:
   - id: eval
     filter: "true"
-    disabled: true
-    conf: {}
+    disabled: false
+    description: Remove any previous lookup results from events without an address.
+    conf:
+      remove:
+        - src_ip_country
+        - src_ip_region
+        - src_ip_city
+        - src_ip_latitude
+        - src_ip_longitude
+        - src_ip_asn
+        - src_ip_as_name
+        - src_ip_as_type
+        - src_ip_company
+        - src_ip_company_domain
+        - src_ip_company_type
+        - src_ip_vpn
+        - src_ip_vpn_provider
+        - src_ip_tor
+        - src_ip_relay
+        - src_ip_relay_provider
+        - src_ip_hosting
+        - src_ip_hosting_provider
+        - src_ip_proxy
+        - dest_ip_country
+        - dest_ip_region
+        - dest_ip_city
+        - dest_ip_latitude
+        - dest_ip_longitude
+        - dest_ip_asn
+        - dest_ip_as_name
+        - dest_ip_as_type
+        - dest_ip_company
+        - dest_ip_company_domain
+        - dest_ip_company_type
+        - dest_ip_vpn
+        - dest_ip_vpn_provider
+        - dest_ip_tor
+        - dest_ip_relay
+        - dest_ip_relay_provider
+        - dest_ip_hosting
+        - dest_ip_hosting_provider
+        - dest_ip_proxy

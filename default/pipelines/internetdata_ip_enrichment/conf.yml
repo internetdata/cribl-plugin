@@ -18,8 +18,73 @@ functions:
   - id: eval
     filter: "true"
     disabled: false
-    description: Find the source and destination addresses, the first one where a field holds several. Private ones are left out. Add your own field names here.
+    description: Find the first address on each side, skip private addresses and clear any previous lookup results.
     conf:
+      remove:
+        - src_ip_country
+        - src_ip_region
+        - src_ip_city
+        - src_ip_latitude
+        - src_ip_longitude
+        - src_ip_asn
+        - src_ip_as_name
+        - src_ip_as_type
+        - src_ip_company
+        - src_ip_company_domain
+        - src_ip_company_type
+        - src_ip_vpn
+        - src_ip_vpn_provider
+        - src_ip_tor
+        - src_ip_relay
+        - src_ip_relay_provider
+        - src_ip_hosting
+        - src_ip_hosting_provider
+        - src_ip_proxy
+        - dest_ip_country
+        - dest_ip_region
+        - dest_ip_city
+        - dest_ip_latitude
+        - dest_ip_longitude
+        - dest_ip_asn
+        - dest_ip_as_name
+        - dest_ip_as_type
+        - dest_ip_company
+        - dest_ip_company_domain
+        - dest_ip_company_type
+        - dest_ip_vpn
+        - dest_ip_vpn_provider
+        - dest_ip_tor
+        - dest_ip_relay
+        - dest_ip_relay_provider
+        - dest_ip_hosting
+        - dest_ip_hosting_provider
+        - dest_ip_proxy
+        - __src_country
+        - __src_place
+        - __src_asn
+        - __src_company
+        - __src_vpn
+        - __src_tor
+        - __src_relay
+        - __src_hosting
+        - __src_resproxy
+        - __src_mobproxy
+        - __src_dcproxy
+        - __src_ispproxy
+        - __src_pubproxy
+        - __dest_country
+        - __dest_place
+        - __dest_asn
+        - __dest_company
+        - __dest_vpn
+        - __dest_tor
+        - __dest_relay
+        - __dest_hosting
+        - __dest_resproxy
+        - __dest_mobproxy
+        - __dest_dcproxy
+        - __dest_ispproxy
+        - __dest_pubproxy
       add:
         - disabled: false
           name: __src
@@ -187,126 +252,126 @@ functions:
   - id: eval
     filter: __src
     disabled: false
-    description: Write what was found of the source address. Turn off the fields you don't want.
+    description: Write what was found of the source address. If you rename a field, change it in Remove fields in the first Eval and in the passthru Pipeline too.
     conf:
       add:
         - disabled: false
           name: src_ip_country
-          value: "(__src_place || {}).country || (__src_country || {}).country || src_ip_country"
+          value: "(__src_place || {}).country || (__src_country || {}).country || undefined"
         - disabled: false
           name: src_ip_region
-          value: "(__src_place || {}).region || src_ip_region"
+          value: "(__src_place || {}).region || undefined"
         - disabled: false
           name: src_ip_city
-          value: "(__src_place || {}).city || src_ip_city"
+          value: "(__src_place || {}).city || undefined"
         - disabled: false
           name: src_ip_latitude
-          value: "(__src_place || {}).latitude ? Number(__src_place.latitude) : src_ip_latitude"
+          value: "(__src_place || {}).latitude ? Number(__src_place.latitude) : undefined"
         - disabled: false
           name: src_ip_longitude
-          value: "(__src_place || {}).longitude ? Number(__src_place.longitude) : src_ip_longitude"
+          value: "(__src_place || {}).longitude ? Number(__src_place.longitude) : undefined"
         - disabled: false
           name: src_ip_asn
-          value: "(__src_asn || {}).asn ? Number(__src_asn.asn) : src_ip_asn"
+          value: "(__src_asn || {}).asn ? Number(__src_asn.asn) : undefined"
         - disabled: false
           name: src_ip_as_name
-          value: "(__src_asn || {}).name || src_ip_as_name"
+          value: "(__src_asn || {}).name || undefined"
         - disabled: false
           name: src_ip_as_type
-          value: "(__src_asn || {}).type || src_ip_as_type"
+          value: "(__src_asn || {}).type || undefined"
         - disabled: false
           name: src_ip_company
-          value: "(__src_company || {}).name || src_ip_company"
+          value: "(__src_company || {}).name || undefined"
         - disabled: false
           name: src_ip_company_domain
-          value: "(__src_company || {}).domain || src_ip_company_domain"
+          value: "(__src_company || {}).domain || undefined"
         - disabled: false
           name: src_ip_company_type
-          value: "(__src_company || {}).type || src_ip_company_type"
+          value: "(__src_company || {}).type || undefined"
         - disabled: false
           name: src_ip_vpn
-          value: "__src_vpn ? true : src_ip_vpn"
+          value: "__src_vpn ? true : undefined"
         - disabled: false
           name: src_ip_vpn_provider
-          value: "(__src_vpn || {}).provider || src_ip_vpn_provider"
+          value: "(__src_vpn || {}).provider || undefined"
         - disabled: false
           name: src_ip_tor
-          value: "__src_tor ? true : src_ip_tor"
+          value: "__src_tor ? true : undefined"
         - disabled: false
           name: src_ip_relay
-          value: "__src_relay ? true : src_ip_relay"
+          value: "__src_relay ? true : undefined"
         - disabled: false
           name: src_ip_relay_provider
-          value: "(__src_relay || {}).provider || src_ip_relay_provider"
+          value: "(__src_relay || {}).provider || undefined"
         - disabled: false
           name: src_ip_hosting
-          value: "__src_hosting ? true : src_ip_hosting"
+          value: "__src_hosting ? true : undefined"
         - disabled: false
           name: src_ip_hosting_provider
-          value: "(__src_hosting || {}).provider || src_ip_hosting_provider"
+          value: "(__src_hosting || {}).provider || undefined"
         - disabled: false
           name: src_ip_proxy
-          value: "[__src_resproxy && 'residential', __src_mobproxy && 'mobile', __src_dcproxy && 'datacenter', __src_ispproxy && 'isp', (__src_pubproxy || {}).exit == 'true' && 'public'].filter(Boolean).join() || src_ip_proxy"
+          value: "[__src_resproxy && 'residential', __src_mobproxy && 'mobile', __src_dcproxy && 'datacenter', __src_ispproxy && 'isp', (__src_pubproxy || {}).exit == 'true' && 'public'].filter(Boolean).join() || undefined"
   - id: eval
     filter: __dest
     disabled: false
-    description: Write what was found of the destination address. Turn off the fields you don't want.
+    description: Write what was found of the destination address. If you rename a field, change it in Remove fields in the first Eval and in the passthru Pipeline too.
     conf:
       add:
         - disabled: false
           name: dest_ip_country
-          value: "(__dest_place || {}).country || (__dest_country || {}).country || dest_ip_country"
+          value: "(__dest_place || {}).country || (__dest_country || {}).country || undefined"
         - disabled: false
           name: dest_ip_region
-          value: "(__dest_place || {}).region || dest_ip_region"
+          value: "(__dest_place || {}).region || undefined"
         - disabled: false
           name: dest_ip_city
-          value: "(__dest_place || {}).city || dest_ip_city"
+          value: "(__dest_place || {}).city || undefined"
         - disabled: false
           name: dest_ip_latitude
-          value: "(__dest_place || {}).latitude ? Number(__dest_place.latitude) : dest_ip_latitude"
+          value: "(__dest_place || {}).latitude ? Number(__dest_place.latitude) : undefined"
         - disabled: false
           name: dest_ip_longitude
-          value: "(__dest_place || {}).longitude ? Number(__dest_place.longitude) : dest_ip_longitude"
+          value: "(__dest_place || {}).longitude ? Number(__dest_place.longitude) : undefined"
         - disabled: false
           name: dest_ip_asn
-          value: "(__dest_asn || {}).asn ? Number(__dest_asn.asn) : dest_ip_asn"
+          value: "(__dest_asn || {}).asn ? Number(__dest_asn.asn) : undefined"
         - disabled: false
           name: dest_ip_as_name
-          value: "(__dest_asn || {}).name || dest_ip_as_name"
+          value: "(__dest_asn || {}).name || undefined"
         - disabled: false
           name: dest_ip_as_type
-          value: "(__dest_asn || {}).type || dest_ip_as_type"
+          value: "(__dest_asn || {}).type || undefined"
         - disabled: false
           name: dest_ip_company
-          value: "(__dest_company || {}).name || dest_ip_company"
+          value: "(__dest_company || {}).name || undefined"
         - disabled: false
           name: dest_ip_company_domain
-          value: "(__dest_company || {}).domain || dest_ip_company_domain"
+          value: "(__dest_company || {}).domain || undefined"
         - disabled: false
           name: dest_ip_company_type
-          value: "(__dest_company || {}).type || dest_ip_company_type"
+          value: "(__dest_company || {}).type || undefined"
         - disabled: false
           name: dest_ip_vpn
-          value: "__dest_vpn ? true : dest_ip_vpn"
+          value: "__dest_vpn ? true : undefined"
         - disabled: false
           name: dest_ip_vpn_provider
-          value: "(__dest_vpn || {}).provider || dest_ip_vpn_provider"
+          value: "(__dest_vpn || {}).provider || undefined"
         - disabled: false
           name: dest_ip_tor
-          value: "__dest_tor ? true : dest_ip_tor"
+          value: "__dest_tor ? true : undefined"
         - disabled: false
           name: dest_ip_relay
-          value: "__dest_relay ? true : dest_ip_relay"
+          value: "__dest_relay ? true : undefined"
         - disabled: false
           name: dest_ip_relay_provider
-          value: "(__dest_relay || {}).provider || dest_ip_relay_provider"
+          value: "(__dest_relay || {}).provider || undefined"
         - disabled: false
           name: dest_ip_hosting
-          value: "__dest_hosting ? true : dest_ip_hosting"
+          value: "__dest_hosting ? true : undefined"
         - disabled: false
           name: dest_ip_hosting_provider
-          value: "(__dest_hosting || {}).provider || dest_ip_hosting_provider"
+          value: "(__dest_hosting || {}).provider || undefined"
         - disabled: false
           name: dest_ip_proxy
-          value: "[__dest_resproxy && 'residential', __dest_mobproxy && 'mobile', __dest_dcproxy && 'datacenter', __dest_ispproxy && 'isp', (__dest_pubproxy || {}).entry == 'true' && 'public'].filter(Boolean).join() || dest_ip_proxy"
+          value: "[__dest_resproxy && 'residential', __dest_mobproxy && 'mobile', __dest_dcproxy && 'datacenter', __dest_ispproxy && 'isp', (__dest_pubproxy || {}).entry == 'true' && 'public'].filter(Boolean).join() || undefined"
