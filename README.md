@@ -150,6 +150,10 @@ An update changes the Pack's Pipeline, so Cribl sees the Pack as modified and as
 
 ## Release Notes
 
+### Version 1.0.2 - 2026-12-31
+
+- An event can no longer set its own lookup results, even if it has no IP address. See [Upgrades](#upgrades) if you use any of the same field names.
+
 ### Version 1.0.1 - 2026-12-31
 
 - An event whose address field holds a list, a number or an object is no longer lost: the first address in it is looked up
