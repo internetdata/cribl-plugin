@@ -181,5 +181,22 @@ assert.equal(ended.lines.filter((line) => line.result === 'updated').length, 10)
 Object.assign(api, { updated: '2026-12-26' });
 const refused = await update({ ...env, INTERNETDATA_API_KEY: 'wrong' });
 assert.deepEqual([refused.code, refused.lines[0].reason.includes('does not accept the key')], [1, true]);
+
+// Inspect the names before preview serializes the event. An undefined field still counts in a schema check.
+for (const pipelineId of [pipeline, 'passthru']) {
+    const path = `/p/${pack}/pipelines/${pipelineId}`;
+    const { items: [pipe] } = await cribl('GET', path);
+    pipe.conf.functions.push({
+        id: 'eval',
+        filter: 'true',
+        disabled: false,
+        conf: { add: [{ name: 'src_ip_keys', value: 'Object.keys(__e)' }] },
+    });
+    await cribl('PATCH', path, pipe);
+    const events = [{ _raw: 'x' }, { _raw: 'y', ...notes, ...incoming }];
+    for (const row of await preview({ pipelineId, events })) {
+        assert.deepEqual(row.src_ip_keys.filter((key) => fields.includes(key)), []);
+    }
+}
 console.log('ok: in a single instance, the sample events show every field and the databases are replaced');
 process.exit(0);

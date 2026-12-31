@@ -10,81 +10,86 @@ functions:
       comment: |-
         Adds what InternetData's databases know of an event's source and destination addresses.
 
-        1. Finds the two addresses, under the field names common log formats use, and leaves private ones alone.
+        1. Clears the fields this Pack writes, then finds the two addresses, under the field names common log formats use, and leaves private ones alone.
         2. Looks both up in each database, with one GeoIP function a database. Each reads one file, whose name starts with the database's ID.
         3. Writes what was found as src_ip_* and dest_ip_* fields. A flag such as src_ip_vpn is there only when it is true, and a field only when a database has its value, so an event grows only by what was found.
 
-        The Pack ships with a small example of each database, which knows documentation addresses alone, so that its sample events show every field. Real traffic gets nothing until the real databases take their place: see Deployment in the README.
+        The Pack ships with a small example of each database, which knows documentation addresses alone, so that its sample events show every field. Those fields are cleared even while the examples are in use. See Deployment in the README.
+  - id: code
+    filter: "true"
+    disabled: false
+    description: Clear previous lookup results without adding empty fields to the event.
+    conf:
+      code: |-
+        delete __e.src_ip_country;
+        delete __e.src_ip_region;
+        delete __e.src_ip_city;
+        delete __e.src_ip_latitude;
+        delete __e.src_ip_longitude;
+        delete __e.src_ip_asn;
+        delete __e.src_ip_as_name;
+        delete __e.src_ip_as_type;
+        delete __e.src_ip_company;
+        delete __e.src_ip_company_domain;
+        delete __e.src_ip_company_type;
+        delete __e.src_ip_vpn;
+        delete __e.src_ip_vpn_provider;
+        delete __e.src_ip_tor;
+        delete __e.src_ip_relay;
+        delete __e.src_ip_relay_provider;
+        delete __e.src_ip_hosting;
+        delete __e.src_ip_hosting_provider;
+        delete __e.src_ip_proxy;
+        delete __e.dest_ip_country;
+        delete __e.dest_ip_region;
+        delete __e.dest_ip_city;
+        delete __e.dest_ip_latitude;
+        delete __e.dest_ip_longitude;
+        delete __e.dest_ip_asn;
+        delete __e.dest_ip_as_name;
+        delete __e.dest_ip_as_type;
+        delete __e.dest_ip_company;
+        delete __e.dest_ip_company_domain;
+        delete __e.dest_ip_company_type;
+        delete __e.dest_ip_vpn;
+        delete __e.dest_ip_vpn_provider;
+        delete __e.dest_ip_tor;
+        delete __e.dest_ip_relay;
+        delete __e.dest_ip_relay_provider;
+        delete __e.dest_ip_hosting;
+        delete __e.dest_ip_hosting_provider;
+        delete __e.dest_ip_proxy;
+        delete __e.__src_country;
+        delete __e.__src_place;
+        delete __e.__src_asn;
+        delete __e.__src_company;
+        delete __e.__src_vpn;
+        delete __e.__src_tor;
+        delete __e.__src_relay;
+        delete __e.__src_hosting;
+        delete __e.__src_resproxy;
+        delete __e.__src_mobproxy;
+        delete __e.__src_dcproxy;
+        delete __e.__src_ispproxy;
+        delete __e.__src_pubproxy;
+        delete __e.__dest_country;
+        delete __e.__dest_place;
+        delete __e.__dest_asn;
+        delete __e.__dest_company;
+        delete __e.__dest_vpn;
+        delete __e.__dest_tor;
+        delete __e.__dest_relay;
+        delete __e.__dest_hosting;
+        delete __e.__dest_resproxy;
+        delete __e.__dest_mobproxy;
+        delete __e.__dest_dcproxy;
+        delete __e.__dest_ispproxy;
+        delete __e.__dest_pubproxy;
   - id: eval
     filter: "true"
     disabled: false
-    description: Find the first address on each side, skip private addresses and clear any previous lookup results.
+    description: Find the first address on each side and skip private addresses.
     conf:
-      remove:
-        - src_ip_country
-        - src_ip_region
-        - src_ip_city
-        - src_ip_latitude
-        - src_ip_longitude
-        - src_ip_asn
-        - src_ip_as_name
-        - src_ip_as_type
-        - src_ip_company
-        - src_ip_company_domain
-        - src_ip_company_type
-        - src_ip_vpn
-        - src_ip_vpn_provider
-        - src_ip_tor
-        - src_ip_relay
-        - src_ip_relay_provider
-        - src_ip_hosting
-        - src_ip_hosting_provider
-        - src_ip_proxy
-        - dest_ip_country
-        - dest_ip_region
-        - dest_ip_city
-        - dest_ip_latitude
-        - dest_ip_longitude
-        - dest_ip_asn
-        - dest_ip_as_name
-        - dest_ip_as_type
-        - dest_ip_company
-        - dest_ip_company_domain
-        - dest_ip_company_type
-        - dest_ip_vpn
-        - dest_ip_vpn_provider
-        - dest_ip_tor
-        - dest_ip_relay
-        - dest_ip_relay_provider
-        - dest_ip_hosting
-        - dest_ip_hosting_provider
-        - dest_ip_proxy
-        - __src_country
-        - __src_place
-        - __src_asn
-        - __src_company
-        - __src_vpn
-        - __src_tor
-        - __src_relay
-        - __src_hosting
-        - __src_resproxy
-        - __src_mobproxy
-        - __src_dcproxy
-        - __src_ispproxy
-        - __src_pubproxy
-        - __dest_country
-        - __dest_place
-        - __dest_asn
-        - __dest_company
-        - __dest_vpn
-        - __dest_tor
-        - __dest_relay
-        - __dest_hosting
-        - __dest_resproxy
-        - __dest_mobproxy
-        - __dest_dcproxy
-        - __dest_ispproxy
-        - __dest_pubproxy
       add:
         - disabled: false
           name: __src
@@ -252,7 +257,7 @@ functions:
   - id: eval
     filter: __src
     disabled: false
-    description: Write what was found of the source address. If you rename a field, change it in Remove fields in the first Eval and in the passthru Pipeline too.
+    description: Write what was found of the source address. If you rename or disable a field, update both Code Functions, here and in passthru.
     conf:
       add:
         - disabled: false
@@ -315,7 +320,7 @@ functions:
   - id: eval
     filter: __dest
     disabled: false
-    description: Write what was found of the destination address. If you rename a field, change it in Remove fields in the first Eval and in the passthru Pipeline too.
+    description: Write what was found of the destination address. If you rename or disable a field, update both Code Functions, here and in passthru.
     conf:
       add:
         - disabled: false

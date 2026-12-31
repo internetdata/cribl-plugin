@@ -41,7 +41,9 @@ The Pack looks for the two addresses under the names common log formats use:
 
 If you use another name, add it to the Pack's first Route filter and the Pipeline's first Eval Function. An event still held in `_raw` needs a Parser before the Pack.
 
-Out of the box, the Pack reads a small example of each database, which knows documentation addresses alone. Its sample file shows every field in the preview, and real traffic gets nothing until you do the next step.
+Before you route live traffic through the Pack, check the [field names](#fields) against your logs. The Pack clears those fields even when it has no database to fill them from. Rename any you want to keep before the event reaches the Pack.
+
+The example databases cover only the addresses in the sample events. You can try those in the preview. For real addresses, install the databases in the next step.
 
 ### 2. Give it the databases
 
@@ -110,7 +112,7 @@ The script never ships a colleague's work. It stops, and says why, while the Wor
 
 - **Memory**: each Worker Process holds every database it reads, up to 100 MB for the four open ones and up to 900 MB for all thirteen.
 - **Disk**: Cribl allows 2 GB of lookup files in a Worker Group. All thirteen databases take 0.9 GB, and twice that from one update to the next, since the last build is kept until then.
-- **A gap at each update**: as a Worker switches to the new files, events pass through without these fields for about ten seconds, or longer with the largest databases. None are lost. Where that matters, keep the files on the Workers' own disks instead, as below.
+- **A gap at each update**: as a Worker switches to the new files, events pass through without these fields for about ten seconds, or longer with the largest databases. The Pack still clears any values the event brought in under those names. Where that matters, keep the files on the Workers' own disks instead, as below.
 
 ### Cribl Stream 4.20 and earlier
 
@@ -122,7 +124,7 @@ A single instance has no Workers to send files to, so there the script works on 
 
 The table shows the fields for the source address. The destination has the same fields with `dest_ip_` in place of `src_ip_`. The Pack clears these fields on every event, even one without an address. It sets a field only when a database has a value for it, and a flag only when it's true.
 
-To rename a field, change its name in the last two Eval Functions and in **Remove fields** in both the first Eval and the `passthru` Pipeline.
+To rename a field, change its name in the Eval Function that writes it and in the Code Function at the start of each Pipeline, including `passthru`. To keep a field of your own under that name, disable its row in the Eval and remove its line from both Code Functions. Turning off the GeoIP Function alone still clears the field.
 
 | Field | Holds | Database |
 | --- | --- | --- |

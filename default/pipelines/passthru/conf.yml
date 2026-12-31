@@ -2,47 +2,47 @@ output: default
 groups: {}
 asyncFuncTimeout: 1000
 functions:
-  - id: eval
+  - id: code
     filter: "true"
     disabled: false
-    description: Remove any previous lookup results from events without an address.
+    description: Clear previous lookup results without adding empty fields to the event.
     conf:
-      remove:
-        - src_ip_country
-        - src_ip_region
-        - src_ip_city
-        - src_ip_latitude
-        - src_ip_longitude
-        - src_ip_asn
-        - src_ip_as_name
-        - src_ip_as_type
-        - src_ip_company
-        - src_ip_company_domain
-        - src_ip_company_type
-        - src_ip_vpn
-        - src_ip_vpn_provider
-        - src_ip_tor
-        - src_ip_relay
-        - src_ip_relay_provider
-        - src_ip_hosting
-        - src_ip_hosting_provider
-        - src_ip_proxy
-        - dest_ip_country
-        - dest_ip_region
-        - dest_ip_city
-        - dest_ip_latitude
-        - dest_ip_longitude
-        - dest_ip_asn
-        - dest_ip_as_name
-        - dest_ip_as_type
-        - dest_ip_company
-        - dest_ip_company_domain
-        - dest_ip_company_type
-        - dest_ip_vpn
-        - dest_ip_vpn_provider
-        - dest_ip_tor
-        - dest_ip_relay
-        - dest_ip_relay_provider
-        - dest_ip_hosting
-        - dest_ip_hosting_provider
-        - dest_ip_proxy
+      code: |-
+        delete __e.src_ip_country;
+        delete __e.src_ip_region;
+        delete __e.src_ip_city;
+        delete __e.src_ip_latitude;
+        delete __e.src_ip_longitude;
+        delete __e.src_ip_asn;
+        delete __e.src_ip_as_name;
+        delete __e.src_ip_as_type;
+        delete __e.src_ip_company;
+        delete __e.src_ip_company_domain;
+        delete __e.src_ip_company_type;
+        delete __e.src_ip_vpn;
+        delete __e.src_ip_vpn_provider;
+        delete __e.src_ip_tor;
+        delete __e.src_ip_relay;
+        delete __e.src_ip_relay_provider;
+        delete __e.src_ip_hosting;
+        delete __e.src_ip_hosting_provider;
+        delete __e.src_ip_proxy;
+        delete __e.dest_ip_country;
+        delete __e.dest_ip_region;
+        delete __e.dest_ip_city;
+        delete __e.dest_ip_latitude;
+        delete __e.dest_ip_longitude;
+        delete __e.dest_ip_asn;
+        delete __e.dest_ip_as_name;
+        delete __e.dest_ip_as_type;
+        delete __e.dest_ip_company;
+        delete __e.dest_ip_company_domain;
+        delete __e.dest_ip_company_type;
+        delete __e.dest_ip_vpn;
+        delete __e.dest_ip_vpn_provider;
+        delete __e.dest_ip_tor;
+        delete __e.dest_ip_relay;
+        delete __e.dest_ip_relay_provider;
+        delete __e.dest_ip_hosting;
+        delete __e.dest_ip_hosting_provider;
+        delete __e.dest_ip_proxy;
