@@ -150,6 +150,10 @@ An update changes the Pack's Pipeline, so Cribl sees the Pack as modified and as
 
 ## Release Notes
 
+### Version 1.0.3 - 2027-01-01
+
+- When a database has no answer, the Pack leaves the field out of the event. Previously, a later Function could still see its name.
+
 ### Version 1.0.2 - 2026-12-31
 
 - An event can no longer set its own lookup results, even if it has no IP address. See [Upgrades](#upgrades) if you use any of the same field names.

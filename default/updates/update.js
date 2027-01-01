@@ -17,7 +17,7 @@
 
 const { createHash } = require('node:crypto');
 
-const userAgent = 'internetdata-cribl/1.0.2';
+const userAgent = 'internetdata-cribl/1.0.3';
 const internetdata = process.env.INTERNETDATA_URL || 'https://internetdata.io';
 const leader = (process.env.CRIBL_URL || 'http://127.0.0.1:9000').replace(/\/+$/, '');
 const group = process.env.CRIBL_GROUP || 'default';

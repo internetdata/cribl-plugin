@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2027-01-01
+
+### Fixes
+
+- When a database has no answer, the Pack leaves the field out of the event. Previously, a later Function could still see its name. ([`65ba329`](https://github.com/internetdata/cribl-plugin/commit/65ba3293caeaf3c290b80934796fba1b4235c13c))
+
 ## 1.0.2 - 2026-12-31
 
 ### Fixes
