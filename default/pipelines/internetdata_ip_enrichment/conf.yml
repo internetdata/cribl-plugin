@@ -257,7 +257,7 @@ functions:
   - id: eval
     filter: __src
     disabled: false
-    description: Write what was found of the source address. If you rename or disable a field, update both Code Functions, here and in passthru.
+    description: Write what was found of the source address. If you rename or disable a field, update the two Code Functions here and the one in passthru.
     conf:
       add:
         - disabled: false
@@ -320,7 +320,7 @@ functions:
   - id: eval
     filter: __dest
     disabled: false
-    description: Write what was found of the destination address. If you rename or disable a field, update both Code Functions, here and in passthru.
+    description: Write what was found of the destination address. If you rename or disable a field, update the two Code Functions here and the one in passthru.
     conf:
       add:
         - disabled: false
@@ -380,3 +380,47 @@ functions:
         - disabled: false
           name: dest_ip_proxy
           value: "[__dest_resproxy && 'residential', __dest_mobproxy && 'mobile', __dest_dcproxy && 'datacenter', __dest_ispproxy && 'isp', (__dest_pubproxy || {}).entry == 'true' && 'public'].filter(Boolean).join() || undefined"
+  - id: code
+    filter: __src || __dest
+    disabled: false
+    description: Remove the empty fields that Eval leaves on the event when a database has no answer.
+    conf:
+      code: |-
+        if (__e.src_ip_country === undefined) delete __e.src_ip_country;
+        if (__e.src_ip_region === undefined) delete __e.src_ip_region;
+        if (__e.src_ip_city === undefined) delete __e.src_ip_city;
+        if (__e.src_ip_latitude === undefined) delete __e.src_ip_latitude;
+        if (__e.src_ip_longitude === undefined) delete __e.src_ip_longitude;
+        if (__e.src_ip_asn === undefined) delete __e.src_ip_asn;
+        if (__e.src_ip_as_name === undefined) delete __e.src_ip_as_name;
+        if (__e.src_ip_as_type === undefined) delete __e.src_ip_as_type;
+        if (__e.src_ip_company === undefined) delete __e.src_ip_company;
+        if (__e.src_ip_company_domain === undefined) delete __e.src_ip_company_domain;
+        if (__e.src_ip_company_type === undefined) delete __e.src_ip_company_type;
+        if (__e.src_ip_vpn === undefined) delete __e.src_ip_vpn;
+        if (__e.src_ip_vpn_provider === undefined) delete __e.src_ip_vpn_provider;
+        if (__e.src_ip_tor === undefined) delete __e.src_ip_tor;
+        if (__e.src_ip_relay === undefined) delete __e.src_ip_relay;
+        if (__e.src_ip_relay_provider === undefined) delete __e.src_ip_relay_provider;
+        if (__e.src_ip_hosting === undefined) delete __e.src_ip_hosting;
+        if (__e.src_ip_hosting_provider === undefined) delete __e.src_ip_hosting_provider;
+        if (__e.src_ip_proxy === undefined) delete __e.src_ip_proxy;
+        if (__e.dest_ip_country === undefined) delete __e.dest_ip_country;
+        if (__e.dest_ip_region === undefined) delete __e.dest_ip_region;
+        if (__e.dest_ip_city === undefined) delete __e.dest_ip_city;
+        if (__e.dest_ip_latitude === undefined) delete __e.dest_ip_latitude;
+        if (__e.dest_ip_longitude === undefined) delete __e.dest_ip_longitude;
+        if (__e.dest_ip_asn === undefined) delete __e.dest_ip_asn;
+        if (__e.dest_ip_as_name === undefined) delete __e.dest_ip_as_name;
+        if (__e.dest_ip_as_type === undefined) delete __e.dest_ip_as_type;
+        if (__e.dest_ip_company === undefined) delete __e.dest_ip_company;
+        if (__e.dest_ip_company_domain === undefined) delete __e.dest_ip_company_domain;
+        if (__e.dest_ip_company_type === undefined) delete __e.dest_ip_company_type;
+        if (__e.dest_ip_vpn === undefined) delete __e.dest_ip_vpn;
+        if (__e.dest_ip_vpn_provider === undefined) delete __e.dest_ip_vpn_provider;
+        if (__e.dest_ip_tor === undefined) delete __e.dest_ip_tor;
+        if (__e.dest_ip_relay === undefined) delete __e.dest_ip_relay;
+        if (__e.dest_ip_relay_provider === undefined) delete __e.dest_ip_relay_provider;
+        if (__e.dest_ip_hosting === undefined) delete __e.dest_ip_hosting;
+        if (__e.dest_ip_hosting_provider === undefined) delete __e.dest_ip_hosting_provider;
+        if (__e.dest_ip_proxy === undefined) delete __e.dest_ip_proxy;

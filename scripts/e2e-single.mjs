@@ -198,5 +198,22 @@ for (const pipelineId of [pipeline, 'passthru']) {
         assert.deepEqual(row.src_ip_keys.filter((key) => fields.includes(key)), []);
     }
 }
+// An address that reaches the output Evals can have no answers, or just a few on one side.
+const lookups = [
+    { _raw: 'miss', src_ip: '8.8.8.8', dest_ip: '1.1.1.1' },
+    { _raw: 'stale', src_ip: '8.8.8.8', dest_ip: '1.1.1.1', ...incoming },
+    { _raw: 'source', src_ip: '2001:db8::7', dest_ip: '1.1.1.1', ...incoming },
+    { _raw: 'destination', src_ip: '8.8.8.8', dest_ip: '2001:db8::7' },
+];
+const results = await preview({ events: lookups.map((event) => ({ ...event, ...notes })) });
+assert.equal(results.length, lookups.length);
+const found = ['asn', 'as_name', 'as_type', 'country'];
+const expected = [[], [], found.map((name) => 'src_ip_' + name), found.map((name) => 'dest_ip_' + name)];
+for (const [i, row] of results.entries()) {
+    const keys = row.src_ip_keys.filter((key) => fields.includes(key));
+    assert.deepEqual(keys.sort(), expected[i].sort(), lookups[i]._raw);
+    assert.equal(row.src_ip_note, notes.src_ip_note);
+    assert.equal(row.dest_ip_note, notes.dest_ip_note);
+}
 console.log('ok: in a single instance, the sample events show every field and the databases are replaced');
 process.exit(0);

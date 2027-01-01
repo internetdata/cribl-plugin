@@ -124,7 +124,7 @@ A single instance has no Workers to send files to, so there the script works on 
 
 The table shows the fields for the source address. The destination has the same fields with `dest_ip_` in place of `src_ip_`. The Pack clears these fields on every event, even one without an address. It sets a field only when a database has a value for it, and a flag only when it's true.
 
-To rename a field, change its name in the Eval Function that writes it and in the Code Function at the start of each Pipeline, including `passthru`. To keep a field of your own under that name, disable its row in the Eval and remove its line from both Code Functions. Turning off the GeoIP Function alone still clears the field.
+To rename a field, change its name in the Eval Function that writes it, in the two Code Functions in the same Pipeline and in the one in `passthru`. To keep your own field under that name, disable its row in the Eval and remove its line from all three Code Functions. Turning off the GeoIP Function alone still clears the field.
 
 | Field | Holds | Database |
 | --- | --- | --- |
